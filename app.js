@@ -1,6 +1,6 @@
 // بيتنا · ቤታችን — مترجم صوتي عربي/أمهري + مهام اليوم
 // البيانات في Firestore (تحديث فوري). الترجمة والصوت عبر Gemini بمفتاح يحفظه المشرف.
-import { firebaseConfig } from './firebase-config.js?v=6';
+import { firebaseConfig } from './firebase-config.js?v=7';
 
 const FB = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const $ = (s, r = document) => r.querySelector(s);
@@ -91,6 +91,24 @@ function today(d = new Date()) {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 function yesterday() { const d = new Date(); d.setDate(d.getDate() - 1); return today(d); }
+// لغات المترجم: [الرمز, الاسم بالإنجليزية, الاسم بلغته, الاسم بالعربية]
+const LANGS = [
+  ['am','Amharic','አማርኛ','أمهري'],['en','English','English','إنجليزي'],['ti','Tigrinya','ትግርኛ','تغريني'],['om','Oromo','Afaan Oromoo','أورومو'],['so','Somali','Soomaali','صومالي'],['sw','Swahili','Kiswahili','سواحيلي'],
+  ['tl','Filipino (Tagalog)','Filipino','فلبيني'],['id','Indonesian','Bahasa Indonesia','إندونيسي'],['ms','Malay','Bahasa Melayu','ماليزي'],['hi','Hindi','हिन्दी','هندي'],['ur','Urdu','اردو','أوردو'],['bn','Bengali','বাংলা','بنغالي'],
+  ['ne','Nepali','नेपाली','نيبالي'],['si','Sinhala','සිංහල','سنهالي'],['ta','Tamil','தமிழ்','تاميلي'],['te','Telugu','తెలుగు','تيلوغو'],['ml','Malayalam','മലയാളം','ماليالام'],['kn','Kannada','ಕನ್ನಡ','كانادا'],['mr','Marathi','मराठी','ماراثي'],['gu','Gujarati','ગુજરાતી','غوجاراتي'],['pa','Punjabi','ਪੰਜਾਬੀ','بنجابي'],
+  ['ps','Pashto','پښتو','بشتو'],['fa','Persian','فارسی','فارسي'],['ku','Kurdish','Kurdî','كردي'],['tr','Turkish','Türkçe','تركي'],['az','Azerbaijani','Azərbaycanca','أذري'],['uz','Uzbek','Oʻzbekcha','أوزبكي'],['kk','Kazakh','Қазақша','كازاخي'],['ky','Kyrgyz','Кыргызча','قيرغيزي'],['tg','Tajik','Тоҷикӣ','طاجيكي'],
+  ['zh','Chinese (Mandarin, Simplified)','中文','صيني'],['yue','Cantonese','粵語','كانتوني'],['ja','Japanese','日本語','ياباني'],['ko','Korean','한국어','كوري'],['th','Thai','ไทย','تايلندي'],['vi','Vietnamese','Tiếng Việt','فيتنامي'],['my','Burmese','မြန်မာ','بورمي'],['km','Khmer','ខ្មែរ','خميري'],['lo','Lao','ລາວ','لاوي'],['mn','Mongolian','Монгол','منغولي'],
+  ['fr','French','Français','فرنسي'],['es','Spanish','Español','إسباني'],['pt','Portuguese','Português','برتغالي'],['de','German','Deutsch','ألماني'],['it','Italian','Italiano','إيطالي'],['nl','Dutch','Nederlands','هولندي'],['ru','Russian','Русский','روسي'],['uk','Ukrainian','Українська','أوكراني'],['pl','Polish','Polski','بولندي'],['ro','Romanian','Română','روماني'],
+  ['el','Greek','Ελληνικά','يوناني'],['cs','Czech','Čeština','تشيكي'],['hu','Hungarian','Magyar','مجري'],['sv','Swedish','Svenska','سويدي'],['no','Norwegian','Norsk','نرويجي'],['da','Danish','Dansk','دنماركي'],['fi','Finnish','Suomi','فنلندي'],['bg','Bulgarian','Български','بلغاري'],['sr','Serbian','Српски','صربي'],['hr','Croatian','Hrvatski','كرواتي'],['bs','Bosnian','Bosanski','بوسني'],['sq','Albanian','Shqip','ألباني'],
+  ['he','Hebrew','עברית','عبري'],['hy','Armenian','Հայերեն','أرمني'],['ka','Georgian','ქართული','جورجي'],['ha','Hausa','Hausa','هوسا'],['yo','Yoruba','Yorùbá','يوروبا'],['ig','Igbo','Igbo','إيغبو'],['zu','Zulu','isiZulu','زولو'],['af','Afrikaans','Afrikaans','أفريكاني'],['mg','Malagasy','Malagasy','ملغاشي'],['rw','Kinyarwanda','Kinyarwanda','كينيارواندي'],['lg','Luganda','Luganda','لوغندي'],['wo','Wolof','Wolof','ولوف'],
+];
+const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* خاص */ } } };
+function loadLang2() {
+  try { const j = JSON.parse(store.get('beit.lang2') || 'null'); if (j && j.code && j.name) return j; } catch { /* تجاهل */ }
+  return { code: 'am', name: 'Amharic', native: 'አማርኛ', ar: 'أمهري' };
+}
+let lang2 = loadLang2(); // اللغة الثانية في المترجم (الخانة 'am' داخلياً)
+const code2 = lang => (lang === 'ar' ? 'ar' : lang2.code);
 const other = l => (l === 'ar' ? 'am' : 'ar');
 const hhmm = ts => new Date(ts).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 
@@ -107,8 +125,8 @@ function toast(key, arText) {
 }
 
 /* ---------- Gemini: ترجمة، تحويل صوت لنص، نطق ---------- */
-const SYS = (src, dst) => `You are the interpreter inside a home, between an Arabic-speaking mother (Saudi/Gulf dialect) and her Ethiopian housekeeper who speaks only Amharic. Both are women: always use feminine forms when addressing or referring to either of them. Use simple, polite, everyday household language. Translate from ${src} to ${dst}. Write Amharic only in Ethiopic (Ge'ez) script, never in Latin letters. Write Arabic in simple, clear Arabic script. Output only the translation: no quotes, no notes, no explanations.`;
-const LNAME = { ar: 'Arabic', am: 'Amharic' };
+const SYS = (src, dst) => `You are the interpreter inside a home, between an Arabic-speaking mother (Saudi/Gulf dialect) and her housekeeper who speaks only ${lang2.name}. Both are women: always use feminine forms when addressing or referring to either of them, where the language has them. Use simple, polite, everyday household language. Translate from ${src} to ${dst}. Write ${lang2.name} only in its own native script, never transliterated into Latin letters (Amharic and Tigrinya in Ethiopic Ge'ez script). Write Arabic in simple, clear Arabic script. Output only the translation: no quotes, no notes, no explanations.`;
+const LNAME = { ar: 'Arabic', get am() { return lang2.name; } };
 
 async function gem(path, body) {
   if (!ai.geminiKey) throw new Error('nokey');
@@ -213,7 +231,7 @@ function wakeAudio() {
 addEventListener('pointerdown', wakeAudio, true);
 function browserVoice(lang) {
   if (!('speechSynthesis' in window)) return null;
-  return speechSynthesis.getVoices().find(v => v.lang.toLowerCase().startsWith(lang)) || null;
+  return speechSynthesis.getVoices().find(v => v.lang.toLowerCase().startsWith(code2(lang))) || null;
 }
 if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = () => {};
 let playing = null;
@@ -273,16 +291,15 @@ async function speak(text, lang) {
 /* ---------- الاستماع: تعرّف المتصفح، وإن لم يتوفر فتسجيل يُرسل إلى Gemini ---------- */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* خاص */ } } };
 function micMode(lang) {
-  if (!SR || store.get('beit.rec.' + lang)) return 'rec';
-  return lang === 'am' && isIOS ? 'rec' : 'sr';
+  if (!SR || lang2.custom && lang !== 'ar' || store.get('beit.rec.' + code2(lang))) return 'rec';
+  return code2(lang) === 'am' && isIOS ? 'rec' : 'sr';
 }
 let listening = null; // {stop}
 async function startListen(lang, onInterim) {
   if (micMode(lang) === 'sr') {
     const r = new SR();
-    r.lang = lang === 'ar' ? 'ar-SA' : 'am-ET';
+    r.lang = lang === 'ar' ? 'ar-SA' : lang2.code;
     r.interimResults = true; r.continuous = false;
     let fin = '', err = null;
     r.onresult = e => { fin = Array.from(e.results, x => x[0].transcript).join(' '); onInterim?.(fin); };
@@ -345,7 +362,7 @@ async function hear(lang, btn, onInterim, wantTranslation) {
   if (res.err === 'not-allowed') { toast('micBlocked'); return null; }
   if (res.err && !['no-speech', 'aborted'].includes(res.err)) {
     // تعرّف المتصفح لا يدعم هذه اللغة هنا: ننتقل للتسجيل عبر الخدمة
-    store.set('beit.rec.' + lang, '1'); toast('tapAgain'); return null;
+    store.set('beit.rec.' + code2(lang), '1'); toast('tapAgain'); return null;
   }
   toast('noSpeech');
   return null;
@@ -666,6 +683,27 @@ function wire() {
         email, name: email.split('@')[0].slice(0, 40), role: picked, status: 'pending', codeHash: await sha(code), createdAt: Date.now(),
       });
     } catch (e) { console.warn(e); fail('badCode'); }
+  };
+  const sel = $('#sel-lang');
+  const paint = () => {
+    $('#mic-am .mic-name').textContent = lang2.native || lang2.name;
+    $('#mic-am .mic-sub').textContent = lang2.ar || lang2.name;
+  };
+  for (const [code, name, native, ar] of LANGS) sel.append(new Option(`${ar} · ${native}`, code));
+  sel.append(new Option('لغة أخرى… · Other', '_other'));
+  if (lang2.custom) sel.add(new Option(lang2.name, lang2.code), 0);
+  sel.value = lang2.code; paint();
+  sel.onchange = () => {
+    if (sel.value === '_other') {
+      const n = (prompt('اكتب اسم اللغة (يفضل بالإنجليزية)، مثل: Sinhala') || '').trim().slice(0, 40);
+      if (!n) { sel.value = lang2.code; return; }
+      lang2 = { code: 'x-' + n.toLowerCase().replace(/[^a-z0-9]+/g, '-'), name: n, native: n, ar: n, custom: true };
+      sel.add(new Option(n, lang2.code), 0);
+    } else {
+      const [code, name, native, ar] = LANGS.find(l => l[0] === sel.value);
+      lang2 = { code, name, native, ar };
+    }
+    sel.value = lang2.code; store.set('beit.lang2', JSON.stringify(lang2)); audioCache.clear(); paint();
   };
   for (const lang of ['ar', 'am']) {
     const btn = $('#mic-' + lang);
