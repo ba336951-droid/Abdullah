@@ -1,6 +1,6 @@
 // بيتنا · ቤታችን — مترجم صوتي عربي/أمهري + مهام اليوم
 // البيانات في Firestore (تحديث فوري). الترجمة والصوت عبر Gemini بمفتاح يحفظه المشرف.
-import { firebaseConfig } from './firebase-config.js?v=13';
+import { firebaseConfig } from './firebase-config.js?v=14';
 
 const FB = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const $ = (s, r = document) => r.querySelector(s);
@@ -828,8 +828,8 @@ function wire() {
   };
   $('#dnote-form').onsubmit = e => { e.preventDefault(); saveDayNote($('#in-dnote').value); };
   $('#btn-logout').onclick = async () => {
-    if (!confirm(T.logoutAsk[ui === 'am' ? 1 : 0])) return;
-    try { stopMain(); await authM.signOut(auth); } catch (e) { console.warn(e); }
+    if (!confirm('هذا الجهاز لن يبقى مسجلاً كوالدة أو مساعدة. متأكد؟')) return;
+    try { stopMain(); stopAdmin(); await F.deleteDoc(F.doc(db, 'devices', uid)).catch(() => {}); await authM.signOut(auth); } catch (e) { console.warn(e); }
     location.reload();
   };
   $('#btn-copy').onclick = copyYesterday;
