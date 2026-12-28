@@ -224,3 +224,13 @@ body.maid .mom-only { display: none !important; }
 #v-admin select { width: 100%; min-height: 54px; font: inherit; }
 .acts { margin-top: 8px; }
 [hidden] { display: none !important; }
+
+.btn.voice { width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 60px; margin-top: 10px; font-weight: 700; }
+.btn.voice svg { width: 26px; height: 26px; fill: currentColor; }
+.btn.voice.on { background: var(--danger); color: #fff; }
+.dnote { margin-top: 18px; padding-top: 14px; border-top: 2px solid var(--line); }
+.dnote h3 { margin: 0 0 8px; font-size: 1.1rem; color: var(--primary-dark); }
+.dnote textarea { width: 100%; }
+.dnote .row { margin-top: 8px; }
+.dnote .row .voice { margin-top: 0; flex: 1; }
+.dnote-view { background: var(--soft); border-radius: 14px; padding: 12px 14px; white-space: pre-wrap; }

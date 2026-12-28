@@ -1,6 +1,6 @@
 // بيتنا · ቤታችን — مترجم صوتي عربي/أمهري + مهام اليوم
 // البيانات في Firestore (تحديث فوري). الترجمة والصوت عبر Gemini بمفتاح يحفظه المشرف.
-import { firebaseConfig } from './firebase-config.js?v=10';
+import { firebaseConfig } from './firebase-config.js?v=11';
 
 const FB = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const $ = (s, r = document) => r.querySelector(s);
@@ -37,6 +37,8 @@ const T = {
   typeHere: ['أو اكتبي هنا', 'ወይም እዚህ ይጻፉ'],
   todayChat: ['محادثة اليوم', 'የዛሬ ውይይት'],
   todayTasks: ['مهام اليوم', 'የዛሬ ስራዎች'],
+  dayNote: ['ملاحظات اليوم', 'የዛሬ ማስታወሻ'],
+  noteSaved: ['تم حفظ الملاحظات', 'ማስታወሻው ተቀምጧል'],
   noTasks: ['لا توجد مهام اليوم', 'ዛሬ ምንም ስራ የለም'],
   add: ['إضافة', 'ጨምር'],
   newTask: ['اكتبي مهمة جديدة', 'አዲስ ስራ ይጻፉ'],
@@ -98,7 +100,7 @@ let F, db, auth, uid;
 let me = null;            // مستند الجهاز
 let role = null;          // mom | maid
 let day = today();
-let tasks = [], chat = [];
+let tasks = [], chat = [], dayNote = null;
 let pub = {}, ai = {};
 let subs = [], admSubs = [];
 let isAdmin = false;
@@ -451,6 +453,21 @@ async function addTask(ar) {
     fillAm(ref.id, 'am', ar);
   } catch (e) { console.warn(e); toast('saveFail'); }
 }
+async function saveDayNote(ar) {
+  ar = ar.trim();
+  try {
+    await F.setDoc(taskDoc('_note'), { ar, am: '', noteAr: '', noteAm: '', done: false, doneAt: null, createdAt: 0 });
+    toast('noteSaved');
+    if (ar) fillAm('_note', 'am', ar);
+  } catch (e) { console.warn(e); toast('saveFail'); }
+}
+function renderDayNote() {
+  const v = $('#dnote-view'), ar = dayNote?.ar || '';
+  if (document.activeElement !== $('#in-dnote')) $('#in-dnote').value = ar;
+  v.replaceChildren(bi(null, ar, dayNote?.am || ar));
+  v.hidden = role !== 'maid' || !ar;
+  $('#dnote').hidden = role === 'maid' && !ar;
+}
 async function toggleDone(t) {
   try { await F.updateDoc(taskDoc(t.id), { done: !t.done, doneAt: t.done ? null : Date.now(), doneBy: t.done ? '' : me.name }); }
   catch (e) { console.warn(e); toast('saveFail'); }
@@ -459,7 +476,7 @@ async function copyYesterday() {
   try {
     const snap = await F.getDocs(taskCol(yesterday()));
     const have = new Set(tasks.map(t => t.ar));
-    const rows = snap.docs.map(d => d.data()).filter(t => !have.has(t.ar)).sort((a, b) => a.createdAt - b.createdAt);
+    const rows = snap.docs.filter(d => d.id !== '_note').map(d => d.data()).filter(t => !have.has(t.ar)).sort((a, b) => a.createdAt - b.createdAt);
     if (!rows.length) { toast('nothingY'); return; }
     let i = 0;
     for (const t of rows) {
@@ -521,7 +538,7 @@ function renderWa() {
   if (!phone) { a.removeAttribute('href'); return; }
   const lines = tasks.map((t, i) => `${i + 1}. ${t.am || t.ar}${t.noteAm ? `\n   (${t.noteAm})` : ''}`);
   const url = location.origin + location.pathname;
-  const msg = `ሰላም 🌷\nየዛሬ ስራዎች (${day})፦\n\n${lines.join('\n')}\n\nመተግበሪያውን ለመክፈት፦\n${url}`;
+  const msg = `ሰላም 🌷\nየዛሬ ስራዎች (${day})፦\n\n${lines.join('\n')}${dayNote?.ar ? `\n\nማስታወሻ፦ ${dayNote.am || dayNote.ar}` : ''}\n\nመተግበሪያውን ለመክፈት፦\n${url}`;
   a.href = `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`;
 }
 function renderMail() {
@@ -529,7 +546,7 @@ function renderMail() {
   if (!to) { a.removeAttribute('href'); return; }
   const lines = tasks.map((t, i) => `${i + 1}. ${t.am || t.ar}${t.noteAm ? `\n   (${t.noteAm})` : ''}`);
   const url = location.origin + location.pathname;
-  const body = `ሰላም 🌷\nየዛሬ ስራዎች (${day})፦\n\n${lines.join('\n')}\n\nመተግበሪያውን ለመክፈት፦\n${url}`;
+  const body = `ሰላም 🌷\nየዛሬ ስራዎች (${day})፦\n\n${lines.join('\n')}${dayNote?.ar ? `\n\nማስታወሻ፦ ${dayNote.am || dayNote.ar}` : ''}\n\nመተግበሪያውን ለመክፈት፦\n${url}`;
   a.href = `mailto:${encodeURIComponent(to).replace('%40', '@')}?subject=${encodeURIComponent('የዛሬ ስራዎች · ' + day)}&body=${encodeURIComponent(body)}`;
 }
 function renderDate() {
@@ -552,7 +569,9 @@ function startMain() {
   renderDate();
   const fail = e => console.warn('snapshot', e.code || e);
   subs.push(F.onSnapshot(F.query(taskCol(), F.orderBy('createdAt')), s => {
-    tasks = s.docs.map(d => ({ id: d.id, ...d.data() })); renderTasks();
+    const all = s.docs.map(d => ({ id: d.id, ...d.data() }));
+    dayNote = all.find(t => t.id === '_note') || null;
+    tasks = all.filter(t => t.id !== '_note'); renderTasks(); renderDayNote(); renderWa(); renderMail();
   }, fail));
   subs.push(F.onSnapshot(F.query(chatCol(), F.orderBy('ts'), F.limitToLast(60)), s => {
     chat = s.docs.map(d => ({ id: d.id, ...d.data() })); renderChat();
@@ -781,6 +800,17 @@ function wire() {
     const r = await hear('ar', $('#mic-task'), t => { i.value = t; }, false);
     if (r) i.value = r.text;
   };
+  $('#mic-task-big').onclick = async () => {
+    const i = $('#in-task');
+    const r = await hear('ar', $('#mic-task-big'), t => { i.value = t; }, false);
+    if (r && r.text) { i.value = ''; addTask(r.text); }
+  };
+  $('#mic-dnote').onclick = async () => {
+    const i = $('#in-dnote'), before = i.value.trim();
+    const r = await hear('ar', $('#mic-dnote'), t => { i.value = (before ? before + '\n' : '') + t; }, false);
+    if (r && r.text) { i.value = (before ? before + '\n' : '') + r.text; saveDayNote(i.value); }
+  };
+  $('#dnote-form').onsubmit = e => { e.preventDefault(); saveDayNote($('#in-dnote').value); };
   $('#btn-copy').onclick = copyYesterday;
   $('#btn-wa').onclick = e => { if (!$('#btn-wa').hasAttribute('href')) { e.preventDefault(); toast('noPhone'); } };
   $('#sheet-cancel').onclick = () => { $('#sheet').hidden = true; };
