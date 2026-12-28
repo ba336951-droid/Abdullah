@@ -234,3 +234,4 @@ body.maid .mom-only { display: none !important; }
 .dnote .row { margin-top: 8px; }
 .dnote .row .voice { margin-top: 0; flex: 1; }
 .dnote-view { background: var(--soft); border-radius: 14px; padding: 12px 14px; white-space: pre-wrap; }
+.btn.logout { display: block; width: 100%; margin: 18px 0 8px; min-height: 54px; }

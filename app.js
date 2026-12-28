@@ -1,6 +1,6 @@
 // بيتنا · ቤታችን — مترجم صوتي عربي/أمهري + مهام اليوم
 // البيانات في Firestore (تحديث فوري). الترجمة والصوت عبر Gemini بمفتاح يحفظه المشرف.
-import { firebaseConfig } from './firebase-config.js?v=12';
+import { firebaseConfig } from './firebase-config.js?v=13';
 
 const FB = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const $ = (s, r = document) => r.querySelector(s);
@@ -37,6 +37,8 @@ const T = {
   typeHere: ['أو اكتبي هنا', 'ወይም እዚህ ይጻፉ'],
   todayChat: ['محادثة اليوم', 'የዛሬ ውይይት'],
   todayTasks: ['مهام اليوم', 'የዛሬ ስራዎች'],
+  logout: ['تسجيل الخروج', 'ውጣ'],
+  logoutAsk: ['هل تريدين تسجيل الخروج؟ ستحتاجين بريدك ورمزك وموافقة المشرف للدخول مرة أخرى.', 'መውጣት ይፈልጋሉ? እንደገና ለመግባት ኢሜይልዎ፣ ኮድዎ እና የአስተዳዳሪው ፈቃድ ያስፈልጋል።'],
   dayNote: ['ملاحظات اليوم', 'የዛሬ ማስታወሻ'],
   noteSaved: ['تم حفظ الملاحظات', 'ማስታወሻው ተቀምጧል'],
   noTasks: ['لا توجد مهام اليوم', 'ዛሬ ምንም ስራ የለም'],
@@ -96,7 +98,7 @@ function fillStatic() {
 }
 
 /* ---------- حالة التطبيق ---------- */
-let F, db, auth, uid;
+let F, db, auth, uid, authM;
 let me = null;            // مستند الجهاز
 let role = null;          // mom | maid
 let day = today();
@@ -825,6 +827,11 @@ function wire() {
     if (r && r.text) { i.value = (before ? before + '\n' : '') + r.text; saveDayNote(i.value); }
   };
   $('#dnote-form').onsubmit = e => { e.preventDefault(); saveDayNote($('#in-dnote').value); };
+  $('#btn-logout').onclick = async () => {
+    if (!confirm(T.logoutAsk[ui === 'am' ? 1 : 0])) return;
+    try { stopMain(); await authM.signOut(auth); } catch (e) { console.warn(e); }
+    location.reload();
+  };
   $('#btn-copy').onclick = copyYesterday;
   $('#btn-wa').onclick = e => { if (!$('#btn-wa').hasAttribute('href')) { e.preventDefault(); toast('noPhone'); } };
   $('#sheet-cancel').onclick = () => { $('#sheet').hidden = true; };
@@ -837,10 +844,10 @@ async function boot() {
   fillStatic();
   if (!firebaseConfig) { show('setup'); return; }
   try {
-    const [appM, authM, fsM] = await Promise.all([
+    const [appM, authMod, fsM] = await Promise.all([
       import(FB + 'firebase-app.js'), import(FB + 'firebase-auth.js'), import(FB + 'firebase-firestore.js'),
     ]);
-    F = fsM;
+    F = fsM; authM = authMod;
     const app = appM.initializeApp(firebaseConfig);
     db = fsM.getFirestore(app);
     auth = authM.getAuth(app);
