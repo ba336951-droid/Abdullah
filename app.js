@@ -1,6 +1,6 @@
 // بيتنا · ቤታችን — مترجم صوتي عربي/أمهري + مهام اليوم
 // البيانات في Firestore (تحديث فوري). الترجمة والصوت عبر Gemini بمفتاح يحفظه المشرف.
-import { firebaseConfig } from './firebase-config.js?v=7';
+import { firebaseConfig } from './firebase-config.js?v=8';
 
 const FB = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const $ = (s, r = document) => r.querySelector(s);
@@ -135,20 +135,20 @@ async function gem(path, body) {
   // المحاولة الأولى بالطريقة المعتادة؛ وإن منعها المتصفح أو الشبكة نعيدها كطلب بسيط بلا ترويسات خاصة
   const tries = [
     () => fetch(base, {
-      signal: AbortSignal.timeout ? AbortSignal.timeout(25000) : undefined,
+      signal: AbortSignal.timeout ? AbortSignal.timeout(body ? 15000 : 25000) : undefined,
       method: body ? 'POST' : 'GET',
       headers: { 'x-goog-api-key': key, ...(body ? { 'Content-Type': 'application/json' } : {}) },
       body: body ? JSON.stringify(body) : undefined,
     }),
     () => fetch(base + (base.includes('?') ? '&' : '?') + 'key=' + encodeURIComponent(key), body
-      ? { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(body), signal: AbortSignal.timeout ? AbortSignal.timeout(25000) : undefined }
+      ? { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(body), signal: AbortSignal.timeout ? AbortSignal.timeout(body ? 15000 : 25000) : undefined }
       : {}),
   ];
   let r, netErr;
   for (const t of tries) {
     try { r = await t(); netErr = null; break; } catch (e) { netErr = e; if (/Abort|Timeout/.test(e.name)) break; }
   }
-  if (netErr && /Abort|Timeout/.test(netErr.name)) throw new Error('Gemini 504: لم يرد النموذج خلال 25 ثانية');
+  if (netErr && /Abort|Timeout/.test(netErr.name)) throw new Error('Gemini 504: لم يرد النموذج في الوقت المحدد');
   if (netErr) throw new Error('تعذر الوصول إلى خدمة Gemini من هذا الجهاز (' + netErr.message + '). جرّب إيقاف مانع الإعلانات أو VPN أو Private Relay، أو شبكة أخرى.');
   if (!r.ok) throw new Error('Gemini ' + r.status + ': ' + (await r.text()).slice(0, 300));
   return r.json();
@@ -169,8 +169,12 @@ function models() {
     const tts = ai.ttsModel || sc.filter(n => /flash/.test(n)).sort(rank)[0] || sc.sort(rank)[0] || null;
     if (!text) throw new Error('no text model');
     // بدائل تُجرَّب إذا كان النموذج الأول مزدحماً
+    // الأسماء الصريحة المستقرة (gemini-3.8-flash) أولاً، ثم الخفيفة، ثم الاسم العام latest، ثم الباقي
+    const plain = ok.filter(n => /^gemini-\d+(\.\d+)?-flash$/.test(n)).sort(rank);
+    const lite = ok.filter(n => /^gemini-\d+(\.\d+)?-flash-lite$/.test(n)).sort(rank);
     const stable = tc.filter(n => !/preview|exp/.test(n)).sort(rank);
-    const texts = [...new Set([text, ...stable, ...tc.sort(rank)])].slice(0, 4);
+    const good = store.get('beit.model');
+    const texts = [...new Set([ai.textModel, ok.includes(good) && good, ...plain.slice(0, 2), ...lite.slice(0, 1), text, ...stable].filter(Boolean))].slice(0, 6);
     return { text, texts, tts };
   })().catch(e => { modelsP = null; throw e; });
 }
@@ -183,12 +187,11 @@ async function generate(body) {
   for (const m of texts) {
     for (let i = 0; i < 2; i++) {
       onTry?.(m);
-      try { return await gem(`models/${m}:generateContent`, body); }
+      try { const j = await gem(`models/${m}:generateContent`, body); store.set('beit.model', m); return j; }
       catch (e) {
         last = e;
         if (/^Gemini (401|403)/.test(e.message) || e.message === 'nokey') throw e;
-        if (!/^Gemini (429|500|503)/.test(e.message)) break; // جرّب النموذج التالي
-        await wait(900 + i * 900);
+        break; // جرّب النموذج التالي مباشرة
       }
     }
   }
