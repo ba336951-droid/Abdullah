@@ -1,6 +1,6 @@
 // بيتنا · ቤታችን — مترجم صوتي عربي/أمهري + مهام اليوم
 // البيانات في Firestore (تحديث فوري). الترجمة والصوت عبر Gemini بمفتاح يحفظه المشرف.
-import { firebaseConfig } from './firebase-config.js?v=4';
+import { firebaseConfig } from './firebase-config.js?v=5';
 
 const FB = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const $ = (s, r = document) => r.querySelector(s);
@@ -148,14 +148,33 @@ function models() {
     const sc = ok.filter(n => /tts/.test(n));
     const tts = ai.ttsModel || sc.filter(n => /flash/.test(n)).sort(rank)[0] || sc.sort(rank)[0] || null;
     if (!text) throw new Error('no text model');
-    return { text, tts };
+    // بدائل تُجرَّب إذا كان النموذج الأول مزدحماً
+    const stable = tc.filter(n => !/preview|exp/.test(n)).sort(rank);
+    const texts = [...new Set([text, ...stable, ...tc.sort(rank)])].slice(0, 4);
+    return { text, texts, tts };
   })().catch(e => { modelsP = null; throw e; });
+}
+const wait = ms => new Promise(r => setTimeout(r, ms));
+/** طلب توليد نص: يعيد المحاولة عند الازدحام ثم ينتقل لنموذج بديل */
+async function generate(body) {
+  const { texts } = await models();
+  let last;
+  for (const m of texts) {
+    for (let i = 0; i < 2; i++) {
+      try { return await gem(`models/${m}:generateContent`, body); }
+      catch (e) {
+        last = e;
+        if (!/^Gemini (429|500|503)/.test(e.message)) throw e;
+        await wait(900 + i * 900);
+      }
+    }
+  }
+  throw last;
 }
 const textOf = j => (j.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('').trim();
 
 async function translate(text, from) {
-  const m = (await models()).text;
-  const j = await gem(`models/${m}:generateContent`, {
+  const j = await generate({
     systemInstruction: { parts: [{ text: SYS(LNAME[from], LNAME[other(from)]) }] },
     contents: [{ role: 'user', parts: [{ text }] }],
     generationConfig: { temperature: 0.2 },
@@ -165,11 +184,10 @@ async function translate(text, from) {
   return out;
 }
 async function transcribe(wavB64, lang, withTranslation) {
-  const m = (await models()).text;
   const ask = withTranslation
     ? `The audio is a woman speaking ${LNAME[lang]} at home. Return JSON {"text": "...", "translation": "..."}: "text" is the exact transcript in ${LNAME[lang]} script, "translation" is its translation to ${LNAME[other(lang)]}. If there is no speech, return empty strings.`
     : `The audio is a woman speaking ${LNAME[lang]} at home. Return JSON {"text": "..."} with the exact transcript in ${LNAME[lang]} script. If there is no speech, return an empty string.`;
-  const j = await gem(`models/${m}:generateContent`, {
+  const j = await generate({
     systemInstruction: { parts: [{ text: SYS(LNAME[lang], LNAME[other(lang)]) }] },
     contents: [{ role: 'user', parts: [{ inlineData: { mimeType: 'audio/wav', data: wavB64 } }, { text: ask }] }],
     generationConfig: { temperature: 0.1, responseMimeType: 'application/json' },
@@ -599,7 +617,7 @@ function wireAdmin() {
     let step = 'قراءة قائمة النماذج';
     try {
       const m = await models();
-      out.textContent = `نموذج الترجمة: ${m.text}\nنموذج النطق: ${m.tts || 'غير متوفر'}\n`;
+      out.textContent = `نماذج الترجمة: ${m.texts.join('، ')}\nنموذج النطق: ${m.tts || 'غير متوفر'}\n`;
       step = 'الترجمة إلى الأمهرية';
       const am = await translate('لو سمحتي نظفي المطبخ اليوم', 'ar');
       out.textContent += `\nعربي ← أمهري: ${am}`;
