@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Ethiopic:wght@400;600;700&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=11">
+<link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
 <div class="lang-sw" id="lang-sw" role="group" aria-label="اللغة · ቋንቋ">
@@ -160,13 +160,22 @@
 
   <div class="panel" id="adm-gate">
     <h2>دخول المشرف</h2>
-    <p class="muted">اكتب بريدك ورمزك. إذا كنت حددت رمزاً من قبل فاكتبه نفسه مع بريدك، ومن الآن يصير الدخول بالاثنين معاً.</p>
+    <p class="muted" id="pin-step">الخطوة 1 من 3: البريد</p>
     <form id="pin-form">
-      <label for="in-aemail">البريد</label>
-      <input id="in-aemail" type="email" inputmode="email" maxlength="80" autocomplete="username" dir="ltr">
-      <label for="in-pin">الرمز</label>
-      <input id="in-pin" type="password" minlength="6" maxlength="30" autocomplete="current-password" dir="ltr">
-      <button class="btn primary big" type="submit">دخول</button>
+      <div data-step="1">
+        <label for="in-aemail">البريد</label>
+        <input id="in-aemail" type="email" inputmode="email" maxlength="80" autocomplete="username" dir="ltr">
+      </div>
+      <div data-step="2" hidden>
+        <label for="in-pin">الرمز</label>
+        <input id="in-pin" type="password" maxlength="30" autocomplete="off" dir="ltr">
+      </div>
+      <div data-step="3" hidden>
+        <label for="in-apass">كلمة المرور</label>
+        <input id="in-apass" type="password" maxlength="60" autocomplete="current-password" dir="ltr">
+        <p class="muted">أول مرة؟ كلمة المرور التي تكتبها الآن تصير كلمتك الدائمة (8 خانات أو أكثر).</p>
+      </div>
+      <button class="btn primary big" type="submit" id="pin-next">التالي</button>
     </form>
     <p class="err" id="pin-err" hidden></p>
   </div>
@@ -223,10 +232,11 @@
       <pre class="test" id="test-out" hidden></pre>
     </div>
     <div class="panel">
-      <h2>تغيير رمز المشرف</h2>
-      <form id="newpin-form" class="row">
+      <h2>تغيير بيانات دخول المشرف</h2>
+      <form id="newpin-form">
         <input id="in-newemail" type="email" inputmode="email" maxlength="80" dir="ltr" placeholder="البريد" aria-label="بريد المشرف">
-        <input id="in-newpin" type="password" inputmode="numeric" minlength="6" maxlength="20" autocomplete="off" aria-label="الرمز الجديد">
+        <input id="in-newpin" type="password" maxlength="30" autocomplete="off" placeholder="الرمز" aria-label="الرمز الجديد">
+        <input id="in-newpass" type="password" maxlength="60" autocomplete="new-password" placeholder="كلمة المرور" aria-label="كلمة المرور الجديدة">
         <button class="btn primary" type="submit">تغيير</button>
       </form>
     </div>
@@ -248,6 +258,6 @@
   </form>
 </div>
 
-<script type="module" src="app.js?v=11"></script>
+<script type="module" src="app.js?v=12"></script>
 </body>
 </html>
