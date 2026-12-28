@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>بيتنا · ቤታችን</title>
+<meta name="theme-color" content="#6d3fc4">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="بيتنا">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Ethiopic:wght@400;600;700&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=8">
+</head>
+<body>
+
+<!-- لم يُربط Firebase بعد -->
+<section class="view" id="v-setup" hidden>
+  <div class="card center">
+    <h1>بيتنا · ቤታችን</h1>
+    <p>التطبيق جاهز لكن لم يُربط بقاعدة البيانات بعد. أكمل إعداد Firebase ثم حدّث الصفحة.</p>
+  </div>
+</section>
+
+<section class="view" id="v-loading">
+  <div class="card center"><div class="spinner"></div><p data-t="loading"></p></div>
+</section>
+
+<!-- طلب الدخول -->
+<section class="view" id="v-login" hidden>
+  <div class="card">
+    <h1 class="brand">بيتنا <span class="am">ቤታችን</span></h1>
+    <p data-t="welcome" class="lead"></p>
+    <label for="in-email" data-t="yourEmail"></label>
+    <input id="in-email" type="email" inputmode="email" maxlength="80" autocomplete="email" dir="ltr">
+    <label for="in-code" data-t="joinCode"></label>
+    <input id="in-code" type="password" maxlength="30" autocomplete="off" dir="ltr">
+    <div data-t="iAm" class="label"></div>
+    <div class="roles">
+      <button type="button" class="role" data-role="mom" aria-pressed="false">
+        <span class="ar" lang="ar" dir="rtl">الوالدة</span><span class="am" lang="am" dir="ltr">እመቤት</span>
+      </button>
+      <button type="button" class="role" data-role="maid" aria-pressed="false">
+        <span class="am" lang="am" dir="ltr">ሰራተኛ</span><span class="ar" lang="ar" dir="rtl">العاملة</span>
+      </button>
+    </div>
+    <button type="button" class="btn primary big" id="btn-request" data-t="sendRequest"></button>
+    <p class="err" id="login-err" hidden></p>
+  </div>
+</section>
+
+<!-- بانتظار الموافقة / مرفوض -->
+<section class="view" id="v-wait" hidden>
+  <div class="card center">
+    <div class="wait-icon" id="wait-icon">⏳</div>
+    <div id="wait-msg"></div>
+  </div>
+</section>
+
+<!-- الشاشة الرئيسية -->
+<section class="view" id="v-main" hidden>
+  <header class="top">
+    <div class="brand">بيتنا <span class="am">ቤታችን</span></div>
+    <div class="who" id="who"></div>
+  </header>
+
+  <!-- المترجم -->
+  <section class="panel" aria-labelledby="h-tr">
+    <h2 id="h-tr" data-t="translator"></h2>
+    <label class="lang-pick"><span>لغة الطرف الآخر · Language</span>
+      <select id="sel-lang" aria-label="لغة الطرف الآخر"></select></label>
+    <div class="mics">
+      <button type="button" class="mic" id="mic-ar" data-lang="ar">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-6a3.5 3.5 0 0 0-7 0v6A3.5 3.5 0 0 0 12 15Zm6-3.5a6 6 0 0 1-12 0H4.5a7.5 7.5 0 0 0 6.75 7.46V22h1.5v-3.04A7.5 7.5 0 0 0 19.5 11.5H18Z"/></svg>
+        <span class="mic-name ar" lang="ar">عربي</span>
+        <span class="mic-sub am" lang="am" dir="ltr">አረብኛ</span>
+      </button>
+      <button type="button" class="mic" id="mic-am" data-lang="am">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-6a3.5 3.5 0 0 0-7 0v6A3.5 3.5 0 0 0 12 15Zm6-3.5a6 6 0 0 1-12 0H4.5a7.5 7.5 0 0 0 6.75 7.46V22h1.5v-3.04A7.5 7.5 0 0 0 19.5 11.5H18Z"/></svg>
+        <span class="mic-name am" lang="am" dir="ltr">አማርኛ</span>
+        <span class="mic-sub ar" lang="ar">أمهري</span>
+      </button>
+    </div>
+    <div class="hint" id="mic-hint" data-t="micHint"></div>
+
+    <div class="live" id="live" aria-live="polite">
+      <div class="live-src" id="live-src"></div>
+      <div class="live-tr" id="live-tr"></div>
+      <button type="button" class="btn soft" id="btn-replay" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4Zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4ZM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6Z"/></svg>
+        <span data-t="replay"></span>
+      </button>
+    </div>
+
+    <form class="typebar" id="type-form">
+      <input id="in-say" type="text" maxlength="400" autocomplete="off">
+      <button type="submit" class="btn primary" data-t="send"></button>
+    </form>
+
+    <details class="log">
+      <summary data-t="todayChat"></summary>
+      <ol id="chat-list"></ol>
+    </details>
+  </section>
+
+  <!-- المهام -->
+  <section class="panel" aria-labelledby="h-tasks">
+    <h2 id="h-tasks" data-t="todayTasks"></h2>
+    <div class="date" id="date-line"></div>
+    <div class="progress">
+      <div class="bar"><div class="fill" id="prog-fill"></div></div>
+      <div class="count" id="prog-count"></div>
+    </div>
+
+    <form class="addbar mom-only" id="add-form">
+      <input id="in-task" type="text" maxlength="200" autocomplete="off" placeholder="اكتبي مهمة جديدة" dir="rtl">
+      <button type="button" class="btn soft icon" id="mic-task" aria-label="تسجيل المهمة بالصوت">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-6a3.5 3.5 0 0 0-7 0v6A3.5 3.5 0 0 0 12 15Zm6-3.5a6 6 0 0 1-12 0H4.5a7.5 7.5 0 0 0 6.75 7.46V22h1.5v-3.04A7.5 7.5 0 0 0 19.5 11.5H18Z"/></svg>
+      </button>
+      <button type="submit" class="btn primary">إضافة</button>
+    </form>
+
+    <ul class="tasks" id="task-list"></ul>
+    <div class="empty" id="task-empty" data-t="noTasks" hidden></div>
+
+    <div class="actions mom-only">
+      <button type="button" class="btn soft" id="btn-copy">نسخ مهام أمس</button>
+      <a class="btn wa" id="btn-wa" target="_blank" rel="noopener">إرسال مهام اليوم واتساب</a>
+    </div>
+  </section>
+
+  <footer class="foot"><a href="#admin">المشرف</a></footer>
+</section>
+
+<!-- لوحة المشرف (بالعربية فقط) -->
+<section class="view" id="v-admin" hidden>
+  <header class="top">
+    <div class="brand">لوحة المشرف</div>
+    <a class="who" href="#">رجوع للتطبيق</a>
+  </header>
+
+  <div class="panel" id="adm-gate">
+    <h2>رمز المشرف</h2>
+    <p class="muted">أول مرة تفتح اللوحة؟ الرمز الذي تكتبه الآن يصير رمزك الدائم. اختر 6 خانات أو أكثر.</p>
+    <form id="pin-form" class="row">
+      <input id="in-pin" type="password" inputmode="numeric" minlength="6" maxlength="20" autocomplete="off" aria-label="رمز المشرف">
+      <button class="btn primary" type="submit">دخول</button>
+    </form>
+    <p class="err" id="pin-err" hidden></p>
+  </div>
+
+  <div id="adm-body" hidden>
+    <div class="panel">
+      <h2>طلبات الدخول</h2>
+      <ul class="devs" id="adm-pending"></ul>
+      <div class="empty" id="adm-pending-empty">لا توجد طلبات جديدة</div>
+    </div>
+    <div class="panel">
+      <h2>الأجهزة</h2>
+      <ul class="devs" id="adm-devices"></ul>
+      <div class="empty" id="adm-devices-empty">لا توجد أجهزة مسجلة</div>
+    </div>
+    <div class="panel">
+      <h2>رمز دخول الأجهزة</h2>
+      <p class="muted" id="join-state">لم يُحدد رمز بعد. حدد رمزاً وأعطه للوالدة والعاملة ليكتبوه مع البريد مرة واحدة.</p>
+      <form id="join-form" class="row">
+        <input id="in-join" type="text" minlength="4" maxlength="30" autocomplete="off" dir="ltr" aria-label="رمز دخول الأجهزة">
+        <button class="btn primary" type="submit">حفظ</button>
+      </form>
+    </div>
+    <div class="panel">
+      <h2>رقم واتساب العاملة</h2>
+      <form id="phone-form" class="row">
+        <input id="in-phone" type="tel" inputmode="tel" placeholder="9665xxxxxxxx" dir="ltr" aria-label="رقم العاملة مع مفتاح الدولة">
+        <button class="btn primary" type="submit">حفظ</button>
+      </form>
+      <p class="muted">اكتب الرقم مع مفتاح الدولة وبدون + أو أصفار في البداية.</p>
+    </div>
+    <div class="panel">
+      <h2>مفتاح خدمة الترجمة (Gemini)</h2>
+      <p class="muted" id="key-state">لم يُحفظ مفتاح بعد. الترجمة والصوت لا يعملان بدونه.</p>
+      <form id="key-form" class="row">
+        <input id="in-key" type="password" autocomplete="off" dir="ltr" placeholder="الصق المفتاح هنا" aria-label="مفتاح Gemini">
+        <button class="btn primary" type="submit">حفظ</button>
+      </form>
+      <button type="button" class="btn soft" id="btn-test">اختبار الترجمة والنطق</button>
+      <pre class="test" id="test-out" hidden></pre>
+    </div>
+    <div class="panel">
+      <h2>تغيير رمز المشرف</h2>
+      <form id="newpin-form" class="row">
+        <input id="in-newpin" type="password" inputmode="numeric" minlength="6" maxlength="20" autocomplete="off" aria-label="الرمز الجديد">
+        <button class="btn primary" type="submit">تغيير</button>
+      </form>
+    </div>
+    <button type="button" class="btn soft" id="btn-adm-out">خروج من اللوحة على هذا الجهاز</button>
+  </div>
+</section>
+
+<div class="toast" id="toast" role="status" hidden></div>
+
+<!-- نافذة تعديل / ملاحظة -->
+<div class="sheet" id="sheet" hidden>
+  <form class="sheet-card" id="sheet-form">
+    <h3 id="sheet-title"></h3>
+    <textarea id="sheet-text" rows="3" maxlength="300" dir="rtl"></textarea>
+    <div class="row">
+      <button type="submit" class="btn primary">حفظ</button>
+      <button type="button" class="btn soft" id="sheet-cancel">إلغاء</button>
+    </div>
+  </form>
+</div>
+
+<script type="module" src="app.js?v=8"></script>
+</body>
+</html>
