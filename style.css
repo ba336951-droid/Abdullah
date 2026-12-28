@@ -64,7 +64,7 @@ h2 .bi { flex-direction: row; align-items: baseline; gap: 10px; flex-wrap: wrap;
 .who { color: var(--muted); font-size: .95rem; }
 
 label, .label { font-weight: 500; }
-input[type=text], input[type=email], input[type=tel], input[type=password], textarea {
+input[type=text], input[type=email], input[type=tel], input[type=password], textarea, #v-admin select {
   width: 100%; min-width: 0;
   font: inherit; color: inherit;
   background: #fff;
@@ -219,3 +219,8 @@ body.maid .mom-only { display: none !important; }
 .lang-sw button { flex: 1; min-height: 48px; border: 0; border-radius: 12px; background: transparent; font: inherit; font-weight: 700; color: var(--primary-dark); cursor: pointer; }
 .lang-sw button[lang=am] { font-family: 'Noto Sans Ethiopic', sans-serif; }
 .lang-sw button[aria-pressed=true] { background: var(--primary); color: #fff; }
+
+#v-admin form:not(.row) { display: grid; gap: 8px; }
+#v-admin select { width: 100%; min-height: 54px; font: inherit; }
+.acts { margin-top: 8px; }
+[hidden] { display: none !important; }

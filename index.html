@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Ethiopic:wght@400;600;700&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=10">
 </head>
 <body>
 <div class="lang-sw" id="lang-sw" role="group" aria-label="اللغة · ቋንቋ">
@@ -131,12 +131,11 @@
 
     <div class="actions mom-only">
       <button type="button" class="btn soft" id="btn-copy" data-t="copyY"></button>
-      <a class="btn primary" id="btn-mail" data-t="sendMail"></a>
+      <a class="btn primary" id="btn-mail" data-t="sendMail" hidden></a>
       <a class="btn wa" id="btn-wa" target="_blank" rel="noopener" data-t="sendWa"></a>
     </div>
   </section>
 
-  <footer class="foot"><a href="#admin">المشرف</a></footer>
 </section>
 
 <!-- لوحة المشرف (بالعربية فقط) -->
@@ -147,11 +146,14 @@
   </header>
 
   <div class="panel" id="adm-gate">
-    <h2>رمز المشرف</h2>
-    <p class="muted">أول مرة تفتح اللوحة؟ الرمز الذي تكتبه الآن يصير رمزك الدائم. اختر 6 خانات أو أكثر.</p>
-    <form id="pin-form" class="row">
-      <input id="in-pin" type="password" inputmode="numeric" minlength="6" maxlength="20" autocomplete="off" aria-label="رمز المشرف">
-      <button class="btn primary" type="submit">دخول</button>
+    <h2>دخول المشرف</h2>
+    <p class="muted">اكتب بريدك ورمزك. إذا كنت حددت رمزاً من قبل فاكتبه نفسه مع بريدك، ومن الآن يصير الدخول بالاثنين معاً.</p>
+    <form id="pin-form">
+      <label for="in-aemail">البريد</label>
+      <input id="in-aemail" type="email" inputmode="email" maxlength="80" autocomplete="username" dir="ltr">
+      <label for="in-pin">الرمز</label>
+      <input id="in-pin" type="password" minlength="6" maxlength="30" autocomplete="current-password" dir="ltr">
+      <button class="btn primary big" type="submit">دخول</button>
     </form>
     <p class="err" id="pin-err" hidden></p>
   </div>
@@ -168,14 +170,20 @@
       <div class="empty" id="adm-devices-empty">لا توجد أجهزة مسجلة</div>
     </div>
     <div class="panel">
-      <h2>رمز دخول الأجهزة</h2>
-      <p class="muted" id="join-state">لم يُحدد رمز بعد. حدد رمزاً وأعطه للوالدة والمساعدة ليكتبوه مع البريد مرة واحدة.</p>
-      <form id="join-form" class="row">
-        <input id="in-join" type="text" minlength="4" maxlength="30" autocomplete="off" dir="ltr" aria-label="رمز دخول الأجهزة">
-        <button class="btn primary" type="submit">حفظ</button>
+      <h2>المستخدمون</h2>
+      <p class="muted">أضف لكل مستخدمة بريدها ورمزاً خاصاً بها. تدخل بهما مرة واحدة ثم تقبل جهازها من الأعلى.</p>
+      <form id="inv-form">
+        <label for="in-iemail">البريد</label>
+        <input id="in-iemail" type="email" inputmode="email" maxlength="80" autocomplete="off" dir="ltr">
+        <label for="in-icode">الرمز الخاص بها (4 خانات أو أكثر)</label>
+        <input id="in-icode" type="text" minlength="4" maxlength="30" autocomplete="off" dir="ltr">
+        <label for="in-irole">من هي</label>
+        <select id="in-irole"><option value="mom">الوالدة</option><option value="maid">مساعدة البيت</option></select>
+        <button class="btn primary big" type="submit">إضافة</button>
       </form>
+      <ul class="devs" id="inv-list"></ul>
     </div>
-    <div class="panel">
+    <div class="panel" hidden>
       <h2>بريد المساعدة</h2>
       <form id="mail-form" class="row">
         <input id="in-mail" type="email" inputmode="email" dir="ltr" aria-label="بريد المساعدة">
@@ -204,6 +212,7 @@
     <div class="panel">
       <h2>تغيير رمز المشرف</h2>
       <form id="newpin-form" class="row">
+        <input id="in-newemail" type="email" inputmode="email" maxlength="80" dir="ltr" placeholder="البريد" aria-label="بريد المشرف">
         <input id="in-newpin" type="password" inputmode="numeric" minlength="6" maxlength="20" autocomplete="off" aria-label="الرمز الجديد">
         <button class="btn primary" type="submit">تغيير</button>
       </form>
@@ -226,6 +235,6 @@
   </form>
 </div>
 
-<script type="module" src="app.js?v=9"></script>
+<script type="module" src="app.js?v=10"></script>
 </body>
 </html>

@@ -19,7 +19,9 @@ service cloud.firestore {
         && request.resource.data.name.size() > 0
         && request.resource.data.name.size() <= 40
         && request.resource.data.email is string
-        && request.resource.data.codeHash == get(/databases/$(database)/documents/config/join).data.codeHash;
+        && request.resource.data.email.matches('^[^/]+$')
+        && request.resource.data.codeHash == get(/databases/$(database)/documents/invites/$(request.resource.data.email)).data.codeHash
+        && request.resource.data.role == get(/databases/$(database)/documents/invites/$(request.resource.data.email)).data.role;
       allow update, delete: if isAdmin();
     }
 
@@ -29,10 +31,9 @@ service cloud.firestore {
       allow create: if signedIn() && request.resource.data.pinHash is string;
       allow update: if isAdmin() && request.resource.data.pinHash is string;
     }
-    // رمز دخول الأجهزة: يحدده المشرف ولا يقرؤه أحد
-    match /config/join {
-      allow read: if false;
-      allow write: if isAdmin();
+    // المستخدمون: لكل بريد رمزه ودوره، يضيفهم المشرف ولا يقرؤهم غيره
+    match /invites/{email} {
+      allow read, write: if isAdmin();
     }
     match /admins/{uid} {
       allow read: if signedIn() && (request.auth.uid == uid || isAdmin());

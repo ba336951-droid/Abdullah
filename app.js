@@ -1,6 +1,6 @@
 // بيتنا · ቤታችን — مترجم صوتي عربي/أمهري + مهام اليوم
 // البيانات في Firestore (تحديث فوري). الترجمة والصوت عبر Gemini بمفتاح يحفظه المشرف.
-import { firebaseConfig } from './firebase-config.js?v=9';
+import { firebaseConfig } from './firebase-config.js?v=10';
 
 const FB = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const $ = (s, r = document) => r.querySelector(s);
@@ -19,7 +19,7 @@ const T = {
   joinCode: ['رمز الدخول', 'የመግቢያ ኮድ'],
   needEmail: ['اكتبي بريدك الإلكتروني صحيحاً', 'ኢሜይልዎን በትክክል ይጻፉ'],
   needCode: ['اكتبي رمز الدخول', 'የመግቢያ ኮዱን ይጻፉ'],
-  badCode: ['رمز الدخول غير صحيح، أو لا يوجد إنترنت', 'የመግቢያ ኮዱ ትክክል አይደለም ወይም ኢንተርኔት የለም'],
+  badCode: ['البريد أو الرمز أو الاختيار غير صحيح', 'ኢሜይሉ፣ ኮዱ ወይም ምርጫው ትክክል አይደለም'],
   yourName: ['اسمك', 'ስምዎ'],
   iAm: ['أنا', 'እኔ'],
   sendRequest: ['إرسال طلب الدخول', 'የመግቢያ ጥያቄ ላክ'],
@@ -577,6 +577,7 @@ function route() {
 }
 
 /* ---------- المشرف ---------- */
+const EMAIL_RE = /^[^@\s\/]+@[^@\s\/]+\.[^@\s\/]+$/;
 async function sha(s) {
   const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('beit:' + s));
   return Array.from(new Uint8Array(b), x => x.toString(16).padStart(2, '0')).join('');
@@ -588,7 +589,16 @@ async function startAdmin() {
   $('#adm-gate').hidden = isAdmin; $('#adm-body').hidden = !isAdmin;
   if (!isAdmin) return;
   admSubs.push(F.onSnapshot(F.collection(db, 'devices'), s => renderDevices(s.docs.map(d => ({ id: d.id, ...d.data() })))));
-  admSubs.push(F.onSnapshot(F.doc(db, 'config', 'public'), s => { $('#in-phone').value = s.data()?.maidPhone || ''; $('#in-mail').value = s.data()?.maidEmail || ''; if (s.data()?.joinSet) $('#join-state').textContent = 'رمز الدخول محدد ✓. اكتب رمزاً جديداً لتغييره.'; }));
+  admSubs.push(F.onSnapshot(F.collection(db, 'invites'), s => {
+    $('#inv-list').replaceChildren(...s.docs.map(d => {
+      const li = el('li', 'dev'), head = el('div');
+      head.append(el('span', 'name', d.id + ' '), el('span', 'pill ok', ROLE_AR[d.data().role] || ''));
+      const b = el('button', 'btn danger', 'حذف'); b.type = 'button';
+      b.onclick = () => F.deleteDoc(F.doc(db, 'invites', d.id)).catch(() => toast(null, 'تعذر الحذف'));
+      const acts = el('div', 'acts'); acts.append(b); li.append(head, acts); return li;
+    }));
+  }, () => {}));
+  admSubs.push(F.onSnapshot(F.doc(db, 'config', 'public'), s => { $('#in-phone').value = s.data()?.maidPhone || ''; $('#in-mail').value = s.data()?.maidEmail || ''; if (s.data()?.joinSet && $('#join-state')) $('#join-state').textContent = 'رمز الدخول محدد ✓. اكتب رمزاً جديداً لتغييره.'; }));
   admSubs.push(F.onSnapshot(F.doc(db, 'config', 'ai'), s => {
     ai = s.data() || {}; modelsP = null;
     $('#key-state').textContent = ai.geminiKey ? 'المفتاح محفوظ ✓ (ينتهي بـ ' + ai.geminiKey.slice(-4) + ')' : 'لم يُحفظ مفتاح بعد. الترجمة والصوت لا يعملان بدونه.';
@@ -624,29 +634,36 @@ function renderDevices(devs) {
 function wireAdmin() {
   $('#pin-form').onsubmit = async e => {
     e.preventDefault();
-    const pin = $('#in-pin').value.trim(), err = $('#pin-err');
+    const email = $('#in-aemail').value.trim().toLowerCase(), pin = $('#in-pin').value.trim(), err = $('#pin-err');
+    const bad = t => { err.textContent = t; err.hidden = false; };
     err.hidden = true;
-    if (pin.length < 6) { err.textContent = 'الرمز 6 خانات على الأقل'; err.hidden = false; return; }
-    const pinHash = await sha(pin);
-    const mine = F.doc(db, 'admins', uid);
-    try { await F.setDoc(mine, { pinHash, at: Date.now() }); }
-    catch {
-      // لا يوجد رمز محفوظ بعد: أول من يفتح اللوحة يحدد الرمز
-      try { await F.setDoc(F.doc(db, 'config', 'admin'), { pinHash }); await F.setDoc(mine, { pinHash, at: Date.now() }); }
-      catch { err.textContent = 'الرمز غير صحيح'; err.hidden = false; return; }
+    if (!EMAIL_RE.test(email)) return bad('اكتب بريدك صحيحاً');
+    if (pin.length < 6) return bad('الرمز 6 خانات على الأقل');
+    const pinHash = await sha(email + '|' + pin), old = await sha(pin);
+    const mine = F.doc(db, 'admins', uid), cfg = F.doc(db, 'config', 'admin');
+    const tryIn = h => F.setDoc(mine, { pinHash: h, at: Date.now() }).then(() => true, () => false);
+    if (!(await tryIn(pinHash))) {
+      if (await tryIn(old)) {
+        // رمز قديم بلا بريد: نربطه بالبريد من الآن
+        try { await F.updateDoc(cfg, { pinHash }); } catch { /* يبقى القديم */ }
+      } else {
+        // لا يوجد رمز محفوظ بعد: أول من يفتح اللوحة يحدد البريد والرمز
+        try { await F.setDoc(cfg, { pinHash }); if (!(await tryIn(pinHash))) throw 0; }
+        catch { return bad('البريد أو الرمز غير صحيح'); }
+      }
     }
     $('#in-pin').value = '';
     startAdmin();
   };
-  $('#join-form').onsubmit = async e => {
+  $('#inv-form').onsubmit = async e => {
     e.preventDefault();
-    const code = $('#in-join').value.trim();
+    const email = $('#in-iemail').value.trim().toLowerCase(), code = $('#in-icode').value.trim(), role = $('#in-irole').value;
+    if (!EMAIL_RE.test(email)) { toast(null, 'اكتب البريد صحيحاً'); return; }
     if (code.length < 4) { toast(null, 'الرمز 4 خانات على الأقل'); return; }
     try {
-      await F.setDoc(F.doc(db, 'config', 'join'), { codeHash: await sha(code) });
-      await F.setDoc(F.doc(db, 'config', 'public'), { joinSet: true }, { merge: true });
-      $('#in-join').value = ''; toast(null, 'تم حفظ رمز الدخول');
-    } catch { toast(null, 'تعذر الحفظ'); }
+      await F.setDoc(F.doc(db, 'invites', email), { codeHash: await sha(email + '|' + code), role, at: Date.now() });
+      $('#in-iemail').value = ''; $('#in-icode').value = ''; toast(null, 'تمت الإضافة');
+    } catch { toast(null, 'تعذر الحفظ. هل نشرت القواعد الجديدة؟'); }
   };
   $('#mail-form').onsubmit = async e => {
     e.preventDefault();
@@ -685,9 +702,10 @@ function wireAdmin() {
   };
   $('#newpin-form').onsubmit = async e => {
     e.preventDefault();
-    const pin = $('#in-newpin').value.trim();
+    const pin = $('#in-newpin').value.trim(), email = $('#in-newemail').value.trim().toLowerCase();
+    if (!EMAIL_RE.test(email)) { toast(null, 'اكتب البريد صحيحاً'); return; }
     if (pin.length < 6) { toast(null, 'الرمز 6 خانات على الأقل'); return; }
-    try { await F.updateDoc(F.doc(db, 'config', 'admin'), { pinHash: await sha(pin) }); $('#in-newpin').value = ''; toast(null, 'تم تغيير الرمز'); }
+    try { await F.updateDoc(F.doc(db, 'config', 'admin'), { pinHash: await sha(email + '|' + pin) }); $('#in-newpin').value = ''; toast(null, 'تم تغيير الرمز'); }
     catch { toast(null, 'تعذر تغيير الرمز'); }
   };
   $('#btn-adm-out').onclick = async () => {
@@ -706,13 +724,13 @@ function wire() {
     const email = $('#in-email').value.trim().toLowerCase(), code = $('#in-code').value.trim(), err = $('#login-err');
     const fail = key => { err.replaceChildren(bi(key)); err.hidden = false; };
     err.hidden = true;
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return fail('needEmail');
+    if (!EMAIL_RE.test(email)) return fail('needEmail');
     if (!code) return fail('needCode');
     if (!picked) return fail('needRole');
     // القواعد ترفض الطلب إذا لم يطابق الرمز ما حدده المشرف
     try {
       await F.setDoc(F.doc(db, 'devices', uid), {
-        email, name: email.split('@')[0].slice(0, 40), role: picked, status: 'pending', codeHash: await sha(code), createdAt: Date.now(),
+        email, name: email.split('@')[0].slice(0, 40), role: picked, status: 'pending', codeHash: await sha(email + '|' + code), createdAt: Date.now(),
       });
     } catch (e) { console.warn(e); fail('badCode'); }
   };
