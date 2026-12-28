@@ -1,6 +1,6 @@
 // بيتنا · ቤታችን — مترجم صوتي عربي/أمهري + مهام اليوم
 // البيانات في Firestore (تحديث فوري). الترجمة والصوت عبر Gemini بمفتاح يحفظه المشرف.
-import { firebaseConfig } from './firebase-config.js?v=5';
+import { firebaseConfig } from './firebase-config.js?v=6';
 
 const FB = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const $ = (s, r = document) => r.querySelector(s);
@@ -117,18 +117,20 @@ async function gem(path, body) {
   // المحاولة الأولى بالطريقة المعتادة؛ وإن منعها المتصفح أو الشبكة نعيدها كطلب بسيط بلا ترويسات خاصة
   const tries = [
     () => fetch(base, {
+      signal: AbortSignal.timeout ? AbortSignal.timeout(25000) : undefined,
       method: body ? 'POST' : 'GET',
       headers: { 'x-goog-api-key': key, ...(body ? { 'Content-Type': 'application/json' } : {}) },
       body: body ? JSON.stringify(body) : undefined,
     }),
     () => fetch(base + (base.includes('?') ? '&' : '?') + 'key=' + encodeURIComponent(key), body
-      ? { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(body) }
+      ? { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(body), signal: AbortSignal.timeout ? AbortSignal.timeout(25000) : undefined }
       : {}),
   ];
   let r, netErr;
   for (const t of tries) {
-    try { r = await t(); netErr = null; break; } catch (e) { netErr = e; }
+    try { r = await t(); netErr = null; break; } catch (e) { netErr = e; if (/Abort|Timeout/.test(e.name)) break; }
   }
+  if (netErr && /Abort|Timeout/.test(netErr.name)) throw new Error('Gemini 504: لم يرد النموذج خلال 25 ثانية');
   if (netErr) throw new Error('تعذر الوصول إلى خدمة Gemini من هذا الجهاز (' + netErr.message + '). جرّب إيقاف مانع الإعلانات أو VPN أو Private Relay، أو شبكة أخرى.');
   if (!r.ok) throw new Error('Gemini ' + r.status + ': ' + (await r.text()).slice(0, 300));
   return r.json();
@@ -156,15 +158,18 @@ function models() {
 }
 const wait = ms => new Promise(r => setTimeout(r, ms));
 /** طلب توليد نص: يعيد المحاولة عند الازدحام ثم ينتقل لنموذج بديل */
+let onTry = null; // يُستخدم في اختبار المشرف لإظهار التقدم
 async function generate(body) {
   const { texts } = await models();
   let last;
   for (const m of texts) {
     for (let i = 0; i < 2; i++) {
+      onTry?.(m);
       try { return await gem(`models/${m}:generateContent`, body); }
       catch (e) {
         last = e;
-        if (!/^Gemini (429|500|503)/.test(e.message)) throw e;
+        if (/^Gemini (401|403)/.test(e.message) || e.message === 'nokey') throw e;
+        if (!/^Gemini (429|500|503)/.test(e.message)) break; // جرّب النموذج التالي
         await wait(900 + i * 900);
       }
     }
@@ -615,6 +620,7 @@ function wireAdmin() {
   $('#btn-test').onclick = async () => {
     const out = $('#test-out'); out.hidden = false; out.textContent = 'جاري الاختبار…';
     let step = 'قراءة قائمة النماذج';
+    onTry = m => { out.textContent += `\n… جاري المحاولة: ${m}`; };
     try {
       const m = await models();
       out.textContent = `نماذج الترجمة: ${m.texts.join('، ')}\nنموذج النطق: ${m.tts || 'غير متوفر'}\n`;
@@ -626,6 +632,7 @@ function wireAdmin() {
       out.textContent += `\nأمهري ← عربي: ${ar}\n\nالآن تسمع النطق بالأمهرية…`;
       await speak(am, 'am');
     } catch (e) { out.textContent += `\n\nفشل عند: ${step}\n` + (e.message === 'nokey' ? 'احفظ المفتاح أولاً' : e.message); }
+    onTry = null;
   };
   $('#newpin-form').onsubmit = async e => {
     e.preventDefault();
