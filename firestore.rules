@@ -1,0 +1,61 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function devPath() { return /databases/$(database)/documents/devices/$(request.auth.uid); }
+    function approved() { return signedIn() && exists(devPath()) && get(devPath()).data.status == 'approved'; }
+    function isMom() { return approved() && get(devPath()).data.role == 'mom'; }
+    function isMaid() { return approved() && get(devPath()).data.role == 'maid'; }
+    function isAdmin() { return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)); }
+
+    // طلب الدخول: كل جهاز ينشئ طلبه فقط، والمشرف وحده يقبل أو يرفض أو يلغي
+    match /devices/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.role in ['mom', 'maid']
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 40;
+      allow update, delete: if isAdmin();
+    }
+
+    // رمز المشرف: لا يقرؤه أحد. الجهاز يصير مشرفاً إذا طابق رمزه الرمز المحفوظ
+    match /config/admin {
+      allow read: if false;
+      allow create: if signedIn() && request.resource.data.pinHash is string;
+      allow update: if isAdmin() && request.resource.data.pinHash is string;
+    }
+    match /admins/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.pinHash == get(/databases/$(database)/documents/config/admin).data.pinHash;
+      allow delete: if signedIn() && (request.auth.uid == uid || isAdmin());
+    }
+
+    // رقم العاملة ومفتاح الترجمة: يقرؤها الأجهزة المقبولة، ويعدلها المشرف فقط
+    match /config/public {
+      allow read: if approved() || isAdmin();
+      allow write: if isAdmin();
+    }
+    match /config/ai {
+      allow read: if approved() || isAdmin();
+      allow write: if isAdmin();
+    }
+
+    // المهام: الوالدة تضيف وتعدل وتحذف، والعاملة تغيّر علامة الإنجاز فقط
+    match /days/{day}/tasks/{id} {
+      allow read: if approved();
+      allow create, delete: if isMom();
+      allow update: if isMom()
+        || (isMaid() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['done', 'doneAt', 'doneBy']));
+    }
+
+    // محادثة المترجم
+    match /days/{day}/chat/{id} {
+      allow read, create: if approved();
+      allow delete: if isMom() || isAdmin();
+    }
+  }
+}
