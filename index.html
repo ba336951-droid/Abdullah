@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>بيتنا · ቤታችን</title>
-<meta name="theme-color" content="#6d3fc4">
+<meta name="theme-color" content="#163a7d">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="بيتنا">
@@ -14,9 +14,13 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Ethiopic:wght@400;600;700&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
+<div class="lang-sw" id="lang-sw" role="group" aria-label="اللغة · ቋንቋ">
+  <button type="button" data-ui="ar" lang="ar">العربية</button>
+  <button type="button" data-ui="am" lang="am">አማርኛ</button>
+</div>
 
 <!-- لم يُربط Firebase بعد -->
 <section class="view" id="v-setup" hidden>
@@ -45,7 +49,7 @@
         <span class="ar" lang="ar" dir="rtl">الوالدة</span><span class="am" lang="am" dir="ltr">እመቤት</span>
       </button>
       <button type="button" class="role" data-role="maid" aria-pressed="false">
-        <span class="am" lang="am" dir="ltr">ሰራተኛ</span><span class="ar" lang="ar" dir="rtl">العاملة</span>
+        <span class="ar" lang="ar" dir="rtl">مساعدة البيت</span><span class="am" lang="am" dir="ltr">የቤት ረዳት</span>
       </button>
     </div>
     <button type="button" class="btn primary big" id="btn-request" data-t="sendRequest"></button>
@@ -71,8 +75,6 @@
   <!-- المترجم -->
   <section class="panel" aria-labelledby="h-tr">
     <h2 id="h-tr" data-t="translator"></h2>
-    <label class="lang-pick"><span>لغة الطرف الآخر · Language</span>
-      <select id="sel-lang" aria-label="لغة الطرف الآخر"></select></label>
     <div class="mics">
       <button type="button" class="mic" id="mic-ar" data-lang="ar">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-6a3.5 3.5 0 0 0-7 0v6A3.5 3.5 0 0 0 12 15Zm6-3.5a6 6 0 0 1-12 0H4.5a7.5 7.5 0 0 0 6.75 7.46V22h1.5v-3.04A7.5 7.5 0 0 0 19.5 11.5H18Z"/></svg>
@@ -128,8 +130,9 @@
     <div class="empty" id="task-empty" data-t="noTasks" hidden></div>
 
     <div class="actions mom-only">
-      <button type="button" class="btn soft" id="btn-copy">نسخ مهام أمس</button>
-      <a class="btn wa" id="btn-wa" target="_blank" rel="noopener">إرسال مهام اليوم واتساب</a>
+      <button type="button" class="btn soft" id="btn-copy" data-t="copyY"></button>
+      <a class="btn primary" id="btn-mail" data-t="sendMail"></a>
+      <a class="btn wa" id="btn-wa" target="_blank" rel="noopener" data-t="sendWa"></a>
     </div>
   </section>
 
@@ -166,16 +169,24 @@
     </div>
     <div class="panel">
       <h2>رمز دخول الأجهزة</h2>
-      <p class="muted" id="join-state">لم يُحدد رمز بعد. حدد رمزاً وأعطه للوالدة والعاملة ليكتبوه مع البريد مرة واحدة.</p>
+      <p class="muted" id="join-state">لم يُحدد رمز بعد. حدد رمزاً وأعطه للوالدة والمساعدة ليكتبوه مع البريد مرة واحدة.</p>
       <form id="join-form" class="row">
         <input id="in-join" type="text" minlength="4" maxlength="30" autocomplete="off" dir="ltr" aria-label="رمز دخول الأجهزة">
         <button class="btn primary" type="submit">حفظ</button>
       </form>
     </div>
     <div class="panel">
-      <h2>رقم واتساب العاملة</h2>
+      <h2>بريد المساعدة</h2>
+      <form id="mail-form" class="row">
+        <input id="in-mail" type="email" inputmode="email" dir="ltr" aria-label="بريد المساعدة">
+        <button class="btn primary" type="submit">حفظ</button>
+      </form>
+      <p class="muted">تُرسل له مهام اليوم بلغتها. يُملأ تلقائياً عند قبول جهازها.</p>
+    </div>
+    <div class="panel">
+      <h2>رقم واتساب المساعدة</h2>
       <form id="phone-form" class="row">
-        <input id="in-phone" type="tel" inputmode="tel" placeholder="9665xxxxxxxx" dir="ltr" aria-label="رقم العاملة مع مفتاح الدولة">
+        <input id="in-phone" type="tel" inputmode="tel" placeholder="9665xxxxxxxx" dir="ltr" aria-label="رقم المساعدة مع مفتاح الدولة">
         <button class="btn primary" type="submit">حفظ</button>
       </form>
       <p class="muted">اكتب الرقم مع مفتاح الدولة وبدون + أو أصفار في البداية.</p>
@@ -215,6 +226,6 @@
   </form>
 </div>
 
-<script type="module" src="app.js?v=8"></script>
+<script type="module" src="app.js?v=9"></script>
 </body>
 </html>

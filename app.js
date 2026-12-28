@@ -1,6 +1,6 @@
 // بيتنا · ቤታችን — مترجم صوتي عربي/أمهري + مهام اليوم
 // البيانات في Firestore (تحديث فوري). الترجمة والصوت عبر Gemini بمفتاح يحفظه المشرف.
-import { firebaseConfig } from './firebase-config.js?v=8';
+import { firebaseConfig } from './firebase-config.js?v=9';
 
 const FB = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const $ = (s, r = document) => r.querySelector(s);
@@ -24,7 +24,7 @@ const T = {
   iAm: ['أنا', 'እኔ'],
   sendRequest: ['إرسال طلب الدخول', 'የመግቢያ ጥያቄ ላክ'],
   needName: ['اكتبي اسمك أولاً', 'መጀመሪያ ስምዎን ይጻፉ'],
-  needRole: ['اختاري: الوالدة أو العاملة', 'ይምረጡ፦ እመቤት ወይም ሰራተኛ'],
+  needRole: ['اختاري: الوالدة أو مساعدة البيت', 'ይምረጡ፦ እመቤት ወይም የቤት ረዳት'],
   pending: ['طلبك وصل. بانتظار موافقة المشرف.', 'ጥያቄዎ ደርሷል። የአስተዳዳሪውን ፈቃድ በመጠበቅ ላይ።'],
   rejected: ['لم تتم الموافقة على الطلب.', 'ጥያቄው ተቀባይነት አላገኘም።'],
   revoked: ['تم إلغاء دخول هذا الجهاز.', 'የዚህ መሣሪያ መግቢያ ተሰርዟል።'],
@@ -54,10 +54,14 @@ const T = {
   noVoice: ['النطق الصوتي غير متاح الآن', 'የድምፅ ንባብ አሁን አይገኝም'],
   copied: ['تم نسخ مهام أمس', 'የትናንት ስራዎች ተቀድተዋል'],
   nothingY: ['لا توجد مهام أمس', 'ትናንት ምንም ስራ አልነበረም'],
-  noPhone: ['لم يُحفظ رقم العاملة. يضيفه المشرف من لوحته.', 'የሰራተኛዋ ስልክ ቁጥር አልተቀመጠም።'],
+  noPhone: ['لم يُحفظ رقم المساعدة. يضيفه المشرف من لوحته.', 'የረዳቷ ስልክ ቁጥር አልተቀመጠም።'],
   saveFail: ['تعذر الحفظ. تأكدي من الإنترنت.', 'ማስቀመጥ አልተቻለም። ኢንተርኔትዎን ያረጋግጡ።'],
   mom: ['الوالدة', 'እመቤት'],
-  maid: ['العاملة', 'ሰራተኛ'],
+  maid: ['مساعدة البيت', 'የቤት ረዳት'],
+  copyY: ['نسخ مهام أمس', 'የትናንት ስራዎችን ቅዳ'],
+  sendWa: ['إرسال مهام اليوم واتساب', 'የዛሬ ስራዎችን በዋትስአፕ ላክ'],
+  sendMail: ['إرسال مهام اليوم بالبريد', 'የዛሬ ስራዎችን በኢሜይል ላክ'],
+  noMail: ['لم يُحفظ بريد المساعدة. يضيفه المشرف من لوحته.', 'የረዳቷ ኢሜይል አልተቀመጠም።'],
 };
 function bi(key, arOverride, amOverride) {
   const [ar, am] = key ? T[key] : [arOverride, amOverride];
@@ -67,6 +71,21 @@ function bi(key, arOverride, amOverride) {
   w.append(a, m);
   return w;
 }
+let ui = 'ar'; // لغة الواجهة: ar أو am
+let uiLoaded = false;
+function applyUi() {
+  if (!uiLoaded) { uiLoaded = true; ui = store.get('beit.ui') || ui; }
+  document.body.classList.remove('l-ar', 'l-am'); document.body.classList.add('l-' + ui);
+  const admin = location.hash === '#admin';
+  document.documentElement.dir = ui === 'am' && !admin ? 'ltr' : 'rtl';
+  document.documentElement.lang = admin ? 'ar' : ui;
+  document.querySelectorAll('#lang-sw button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.ui === ui)));
+  $('#lang-sw').hidden = admin;
+  const i = ui === 'am' ? 1 : 0;
+  const say = $('#in-say'); say.placeholder = T.typeHere[i]; say.dir = ui === 'am' ? 'ltr' : 'rtl';
+  $('#in-task').placeholder = T.newTask[i];
+}
+function setUi(l) { ui = l; store.set('beit.ui', l); applyUi(); }
 function fillStatic() {
   document.querySelectorAll('[data-t]').forEach(n => n.replaceChildren(bi(n.dataset.t)));
   $('#mic-task').closest('form').querySelector('[type=submit]').replaceChildren(bi('add'));
@@ -104,7 +123,6 @@ const LANGS = [
 ];
 const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* خاص */ } } };
 function loadLang2() {
-  try { const j = JSON.parse(store.get('beit.lang2') || 'null'); if (j && j.code && j.name) return j; } catch { /* تجاهل */ }
   return { code: 'am', name: 'Amharic', native: 'አማርኛ', ar: 'أمهري' };
 }
 let lang2 = loadLang2(); // اللغة الثانية في المترجم (الخانة 'am' داخلياً)
@@ -466,9 +484,9 @@ function renderTasks() {
     c.setAttribute('aria-label', t.done ? 'تم الإنجاز · ተጠናቋል' : 'علامة الإنجاز · ተጠናቋል በል');
     if (role === 'maid') c.onclick = () => toggleDone(t); else c.disabled = true;
     const body = el('div');
-    const txt = bi(null, t.ar, t.am || '…'); txt.classList.add('txt');
+    const txt = bi(null, t.ar, t.am || t.ar); txt.classList.add('txt');
     body.append(txt);
-    if (t.noteAr) { const n = bi(null, t.noteAr, t.noteAm || '…'); n.classList.add('note'); body.append(n); }
+    if (t.noteAr) { const n = bi(null, t.noteAr, t.noteAm || t.noteAr); n.classList.add('note'); body.append(n); }
     if (t.done && t.doneAt) {
       const tm = bi(null, `${T.doneAt[0]} ${hhmm(t.doneAt)}`, `${T.doneAt[1]} ${hhmm(t.doneAt)}`); tm.classList.add('time'); body.append(tm);
     }
@@ -495,7 +513,7 @@ function renderTasks() {
   const done = tasks.filter(t => t.done).length;
   $('#prog-fill').style.width = tasks.length ? (100 * done / tasks.length) + '%' : '0';
   $('#prog-count').replaceChildren(bi(null, `أُنجز ${done} من ${tasks.length}`, `ከ${tasks.length} ውስጥ ${done} ተጠናቋል`));
-  renderWa();
+  renderWa(); renderMail();
 }
 function renderWa() {
   const a = $('#btn-wa');
@@ -505,6 +523,14 @@ function renderWa() {
   const url = location.origin + location.pathname;
   const msg = `ሰላም 🌷\nየዛሬ ስራዎች (${day})፦\n\n${lines.join('\n')}\n\nመተግበሪያውን ለመክፈት፦\n${url}`;
   a.href = `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`;
+}
+function renderMail() {
+  const a = $('#btn-mail'), to = pub.maidEmail || '';
+  if (!to) { a.removeAttribute('href'); return; }
+  const lines = tasks.map((t, i) => `${i + 1}. ${t.am || t.ar}${t.noteAm ? `\n   (${t.noteAm})` : ''}`);
+  const url = location.origin + location.pathname;
+  const body = `ሰላም 🌷\nየዛሬ ስራዎች (${day})፦\n\n${lines.join('\n')}\n\nመተግበሪያውን ለመክፈት፦\n${url}`;
+  a.href = `mailto:${encodeURIComponent(to).replace('%40', '@')}?subject=${encodeURIComponent('የዛሬ ስራዎች · ' + day)}&body=${encodeURIComponent(body)}`;
 }
 function renderDate() {
   const d = new Date();
@@ -520,13 +546,9 @@ function startMain() {
   day = today();
   role = me.role;
   document.body.classList.remove('mom', 'maid'); document.body.classList.add(role);
-  document.documentElement.dir = role === 'maid' ? 'ltr' : 'rtl';
-  document.documentElement.lang = role === 'maid' ? 'am' : 'ar';
+  if (!store.get('beit.ui')) ui = role === 'maid' ? 'am' : 'ar';
+  applyUi();
   $('#who').replaceChildren(el('span', null, me.name));
-  const say = $('#in-say');
-  say.placeholder = T.typeHere[role === 'maid' ? 1 : 0];
-  say.dir = role === 'maid' ? 'ltr' : 'rtl';
-  $('#in-task').placeholder = T.newTask[0];
   renderDate();
   const fail = e => console.warn('snapshot', e.code || e);
   subs.push(F.onSnapshot(F.query(taskCol(), F.orderBy('createdAt')), s => {
@@ -535,7 +557,7 @@ function startMain() {
   subs.push(F.onSnapshot(F.query(chatCol(), F.orderBy('ts'), F.limitToLast(60)), s => {
     chat = s.docs.map(d => ({ id: d.id, ...d.data() })); renderChat();
   }, fail));
-  subs.push(F.onSnapshot(F.doc(db, 'config', 'public'), s => { pub = s.data() || {}; renderWa(); }, fail));
+  subs.push(F.onSnapshot(F.doc(db, 'config', 'public'), s => { pub = s.data() || {}; renderWa(); renderMail(); }, fail));
   subs.push(F.onSnapshot(F.doc(db, 'config', 'ai'), s => { ai = s.data() || {}; modelsP = null; }, fail));
 }
 // عند منتصف الليل نفتح قائمة اليوم الجديد
@@ -566,17 +588,19 @@ async function startAdmin() {
   $('#adm-gate').hidden = isAdmin; $('#adm-body').hidden = !isAdmin;
   if (!isAdmin) return;
   admSubs.push(F.onSnapshot(F.collection(db, 'devices'), s => renderDevices(s.docs.map(d => ({ id: d.id, ...d.data() })))));
-  admSubs.push(F.onSnapshot(F.doc(db, 'config', 'public'), s => { $('#in-phone').value = s.data()?.maidPhone || ''; if (s.data()?.joinSet) $('#join-state').textContent = 'رمز الدخول محدد ✓. اكتب رمزاً جديداً لتغييره.'; }));
+  admSubs.push(F.onSnapshot(F.doc(db, 'config', 'public'), s => { $('#in-phone').value = s.data()?.maidPhone || ''; $('#in-mail').value = s.data()?.maidEmail || ''; if (s.data()?.joinSet) $('#join-state').textContent = 'رمز الدخول محدد ✓. اكتب رمزاً جديداً لتغييره.'; }));
   admSubs.push(F.onSnapshot(F.doc(db, 'config', 'ai'), s => {
     ai = s.data() || {}; modelsP = null;
     $('#key-state').textContent = ai.geminiKey ? 'المفتاح محفوظ ✓ (ينتهي بـ ' + ai.geminiKey.slice(-4) + ')' : 'لم يُحفظ مفتاح بعد. الترجمة والصوت لا يعملان بدونه.';
   }));
 }
-const ROLE_AR = { mom: 'الوالدة', maid: 'العاملة' };
+const ROLE_AR = { mom: 'الوالدة', maid: 'مساعدة البيت' };
 const STATUS = { pending: ['بانتظار الموافقة', ''], approved: ['مسموح', 'ok'], rejected: ['مرفوض', 'no'], revoked: ['ملغى', 'no'] };
 function renderDevices(devs) {
   devs.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-  const setStatus = (d, status) => F.updateDoc(F.doc(db, 'devices', d.id), { status }).catch(() => toast(null, 'تعذر التعديل'));
+  const setStatus = (d, status) => F.updateDoc(F.doc(db, 'devices', d.id), { status }).then(() => {
+    if (status === 'approved' && d.role === 'maid' && d.email) return F.setDoc(F.doc(db, 'config', 'public'), { maidEmail: d.email }, { merge: true });
+  }).catch(() => toast(null, 'تعذر التعديل'));
   const row = d => {
     const li = el('li', 'dev');
     const head = el('div');
@@ -623,6 +647,11 @@ function wireAdmin() {
       await F.setDoc(F.doc(db, 'config', 'public'), { joinSet: true }, { merge: true });
       $('#in-join').value = ''; toast(null, 'تم حفظ رمز الدخول');
     } catch { toast(null, 'تعذر الحفظ'); }
+  };
+  $('#mail-form').onsubmit = async e => {
+    e.preventDefault();
+    try { await F.setDoc(F.doc(db, 'config', 'public'), { maidEmail: $('#in-mail').value.trim().toLowerCase() }, { merge: true }); toast(null, 'تم حفظ البريد'); }
+    catch { toast(null, 'تعذر الحفظ'); }
   };
   $('#phone-form').onsubmit = async e => {
     e.preventDefault();
@@ -687,7 +716,9 @@ function wire() {
       });
     } catch (e) { console.warn(e); fail('badCode'); }
   };
-  const sel = $('#sel-lang');
+  document.querySelectorAll('#lang-sw button').forEach(b => { b.onclick = () => setUi(b.dataset.ui); });
+  applyUi(); addEventListener('hashchange', applyUi);
+  const sel = $('#sel-lang') || document.createElement('select');
   const paint = () => {
     $('#mic-am .mic-name').textContent = lang2.native || lang2.name;
     $('#mic-am .mic-sub').textContent = lang2.ar || lang2.name;

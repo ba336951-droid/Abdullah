@@ -1,13 +1,13 @@
 /* بنفسجي هادئ على خلفية فاتحة؛ شاشة واحدة: المترجم فوق والمهام تحت */
 :root {
-  --bg: #f6f2fb;
+  --bg: #f4f6fb;
   --surface: #ffffff;
-  --ink: #2a1a3e;
-  --muted: #6b5a80;
-  --primary: #6d3fc4;
-  --primary-dark: #4c2a91;
-  --soft: #e9defa;
-  --line: #dccdf3;
+  --ink: #0e1b36;
+  --muted: #56637d;
+  --primary: #163a7d;
+  --primary-dark: #0b2350;
+  --soft: #e2e9f6;
+  --line: #c9d4e8;
   --ok: #1f8a5b;
   --danger: #b3261e;
   --wa: #128c4b;
@@ -34,9 +34,9 @@ body {
 .bi { display: flex; flex-direction: column; gap: 2px; }
 .bi > .ar { direction: rtl; text-align: right; }
 .bi > .am { direction: ltr; text-align: left; font-size: .82em; color: var(--muted); }
-body.maid .bi { flex-direction: column-reverse; }
-body.maid .bi > .am { font-size: 1em; color: inherit; }
-body.maid .bi > .ar { font-size: .82em; color: var(--muted); }
+body.l-ar .bi > .am, body.l-am .bi > .ar { display: none; }
+body.l-am .bi > .am { font-size: 1em; color: inherit; }
+body.l-am .role .ar, body.l-ar .role .am { display: none; }
 .center .bi > .ar, .center .bi > .am, .btn .bi > span, h2 .bi > span { text-align: center; }
 .btn .bi > span { color: inherit !important; }
 
@@ -53,7 +53,7 @@ h1, h2, h3 { margin: 0; text-wrap: balance; }
 h1 { font-size: 1.7rem; color: var(--primary-dark); }
 h2 { font-size: 1.25rem; color: var(--primary-dark); }
 h2 .bi { flex-direction: row; align-items: baseline; gap: 10px; flex-wrap: wrap; }
-body.maid h2 .bi { flex-direction: row-reverse; justify-content: flex-end; }
+
 .lead { margin: 0; }
 .muted { color: var(--muted); font-size: .9rem; margin: 0; }
 .err { color: var(--danger); margin: 0; font-weight: 500; }
@@ -205,9 +205,17 @@ body.maid .mom-only { display: none !important; }
   background: var(--ink); color: #fff; border-radius: 14px; padding: 14px 16px; z-index: 30;
 }
 .toast .bi > .am, .toast .bi > .ar { color: #fff !important; }
-.sheet { position: fixed; inset: 0; background: rgba(42, 26, 62, .45); display: flex; align-items: flex-end; justify-content: center; z-index: 20; }
+.sheet { position: fixed; inset: 0; background: rgba(14, 27, 54, .5); display: flex; align-items: flex-end; justify-content: center; z-index: 20; }
 .sheet-card { background: #fff; width: 100%; max-width: 560px; border-radius: 22px 22px 0 0; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 12px; }
 .sheet-card .btn { flex: 1; }
 
 .lang-pick { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; color: var(--muted); font-size: .9rem; }
 .lang-pick select { flex: 1; min-height: 50px; padding: 0 12px; font: inherit; font-size: 1rem; color: var(--ink); background: var(--surface); border: 2px solid var(--line); border-radius: 14px; }
+
+.top { direction: rtl; }
+.who { font-weight: 700; color: var(--primary-dark); font-size: 1.05rem; }
+.lang-sw { display: flex; direction: rtl; gap: 0; margin: 0 auto 10px; max-width: 360px; background: var(--soft); border-radius: 16px; padding: 4px; }
+.lang-sw[hidden] { display: none; }
+.lang-sw button { flex: 1; min-height: 48px; border: 0; border-radius: 12px; background: transparent; font: inherit; font-weight: 700; color: var(--primary-dark); cursor: pointer; }
+.lang-sw button[lang=am] { font-family: 'Noto Sans Ethiopic', sans-serif; }
+.lang-sw button[aria-pressed=true] { background: var(--primary); color: #fff; }
