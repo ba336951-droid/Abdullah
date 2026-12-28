@@ -1,6 +1,6 @@
 // بيتنا · ቤታችን — مترجم صوتي عربي/أمهري + مهام اليوم
 // البيانات في Firestore (تحديث فوري). الترجمة والصوت عبر Gemini بمفتاح يحفظه المشرف.
-import { firebaseConfig } from './firebase-config.js?v=3';
+import { firebaseConfig } from './firebase-config.js?v=4';
 
 const FB = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const $ = (s, r = document) => r.querySelector(s);
@@ -112,11 +112,24 @@ const LNAME = { ar: 'Arabic', am: 'Amharic' };
 
 async function gem(path, body) {
   if (!ai.geminiKey) throw new Error('nokey');
-  const r = await fetch('https://generativelanguage.googleapis.com/v1beta/' + path, {
-    method: body ? 'POST' : 'GET',
-    headers: { 'x-goog-api-key': ai.geminiKey, ...(body ? { 'Content-Type': 'application/json' } : {}) },
-    body: body ? JSON.stringify(body) : undefined,
-  });
+  const base = 'https://generativelanguage.googleapis.com/v1beta/' + path;
+  const key = ai.geminiKey;
+  // المحاولة الأولى بالطريقة المعتادة؛ وإن منعها المتصفح أو الشبكة نعيدها كطلب بسيط بلا ترويسات خاصة
+  const tries = [
+    () => fetch(base, {
+      method: body ? 'POST' : 'GET',
+      headers: { 'x-goog-api-key': key, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    }),
+    () => fetch(base + (base.includes('?') ? '&' : '?') + 'key=' + encodeURIComponent(key), body
+      ? { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(body) }
+      : {}),
+  ];
+  let r, netErr;
+  for (const t of tries) {
+    try { r = await t(); netErr = null; break; } catch (e) { netErr = e; }
+  }
+  if (netErr) throw new Error('تعذر الوصول إلى خدمة Gemini من هذا الجهاز (' + netErr.message + '). جرّب إيقاف مانع الإعلانات أو VPN أو Private Relay، أو شبكة أخرى.');
   if (!r.ok) throw new Error('Gemini ' + r.status + ': ' + (await r.text()).slice(0, 300));
   return r.json();
 }
@@ -577,19 +590,24 @@ function wireAdmin() {
   };
   $('#key-form').onsubmit = async e => {
     e.preventDefault();
-    const k = $('#in-key').value.trim(); if (!k) return;
+    const k = $('#in-key').value.replace(/[^\x21-\x7E]/g, ''); if (!k) return;
     try { await F.setDoc(F.doc(db, 'config', 'ai'), { geminiKey: k }, { merge: true }); $('#in-key').value = ''; toast(null, 'تم حفظ المفتاح'); }
     catch { toast(null, 'تعذر الحفظ'); }
   };
   $('#btn-test').onclick = async () => {
     const out = $('#test-out'); out.hidden = false; out.textContent = 'جاري الاختبار…';
+    let step = 'قراءة قائمة النماذج';
     try {
       const m = await models();
+      out.textContent = `نموذج الترجمة: ${m.text}\nنموذج النطق: ${m.tts || 'غير متوفر'}\n`;
+      step = 'الترجمة إلى الأمهرية';
       const am = await translate('لو سمحتي نظفي المطبخ اليوم', 'ar');
+      out.textContent += `\nعربي ← أمهري: ${am}`;
+      step = 'الترجمة إلى العربية';
       const ar = await translate(am, 'am');
-      out.textContent = `نموذج الترجمة: ${m.text}\nنموذج النطق: ${m.tts || 'غير متوفر'}\n\nعربي ← أمهري: ${am}\nأمهري ← عربي: ${ar}\n\nالآن تسمع النطق بالأمهرية…`;
+      out.textContent += `\nأمهري ← عربي: ${ar}\n\nالآن تسمع النطق بالأمهرية…`;
       await speak(am, 'am');
-    } catch (e) { out.textContent = 'فشل الاختبار:\n' + (e.message === 'nokey' ? 'احفظ المفتاح أولاً' : e.message); }
+    } catch (e) { out.textContent += `\n\nفشل عند: ${step}\n` + (e.message === 'nokey' ? 'احفظ المفتاح أولاً' : e.message); }
   };
   $('#newpin-form').onsubmit = async e => {
     e.preventDefault();
