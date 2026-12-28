@@ -1,6 +1,6 @@
 // بيتنا · ቤታችን — مترجم صوتي عربي/أمهري + مهام اليوم
 // البيانات في Firestore (تحديث فوري). الترجمة والصوت عبر Gemini بمفتاح يحفظه المشرف.
-import { firebaseConfig } from './firebase-config.js?v=2';
+import { firebaseConfig } from './firebase-config.js?v=3';
 
 const FB = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const $ = (s, r = document) => r.querySelector(s);
@@ -14,7 +14,12 @@ const el = (tag, cls, text) => {
 /* ---------- النصوص باللغتين ---------- */
 const T = {
   loading: ['جاري التحميل…', 'በመጫን ላይ…'],
-  welcome: ['أهلاً بك. اكتبي اسمك واختاري من أنتِ.', 'እንኳን ደህና መጡ። ስምዎን ይጻፉ እና ማን እንደሆኑ ይምረጡ።'],
+  welcome: ['أهلاً بك. اكتبي بريدك ورمز الدخول واختاري من أنتِ. مرة واحدة فقط.', 'እንኳን ደህና መጡ። ኢሜይልዎን እና የመግቢያ ኮዱን ይጻፉ፣ ማን እንደሆኑ ይምረጡ። አንድ ጊዜ ብቻ።'],
+  yourEmail: ['بريدك الإلكتروني', 'ኢሜይልዎ'],
+  joinCode: ['رمز الدخول', 'የመግቢያ ኮድ'],
+  needEmail: ['اكتبي بريدك الإلكتروني صحيحاً', 'ኢሜይልዎን በትክክል ይጻፉ'],
+  needCode: ['اكتبي رمز الدخول', 'የመግቢያ ኮዱን ይጻፉ'],
+  badCode: ['رمز الدخول غير صحيح، أو لا يوجد إنترنت', 'የመግቢያ ኮዱ ትክክል አይደለም ወይም ኢንተርኔት የለም'],
   yourName: ['اسمك', 'ስምዎ'],
   iAm: ['أنا', 'እኔ'],
   sendRequest: ['إرسال طلب الدخول', 'የመግቢያ ጥያቄ ላክ'],
@@ -505,7 +510,7 @@ async function startAdmin() {
   $('#adm-gate').hidden = isAdmin; $('#adm-body').hidden = !isAdmin;
   if (!isAdmin) return;
   admSubs.push(F.onSnapshot(F.collection(db, 'devices'), s => renderDevices(s.docs.map(d => ({ id: d.id, ...d.data() })))));
-  admSubs.push(F.onSnapshot(F.doc(db, 'config', 'public'), s => { $('#in-phone').value = s.data()?.maidPhone || ''; }));
+  admSubs.push(F.onSnapshot(F.doc(db, 'config', 'public'), s => { $('#in-phone').value = s.data()?.maidPhone || ''; if (s.data()?.joinSet) $('#join-state').textContent = 'رمز الدخول محدد ✓. اكتب رمزاً جديداً لتغييره.'; }));
   admSubs.push(F.onSnapshot(F.doc(db, 'config', 'ai'), s => {
     ai = s.data() || {}; modelsP = null;
     $('#key-state').textContent = ai.geminiKey ? 'المفتاح محفوظ ✓ (ينتهي بـ ' + ai.geminiKey.slice(-4) + ')' : 'لم يُحفظ مفتاح بعد. الترجمة والصوت لا يعملان بدونه.';
@@ -520,7 +525,7 @@ function renderDevices(devs) {
     const li = el('li', 'dev');
     const head = el('div');
     head.append(el('span', 'name', d.name + ' '), el('span', 'pill ' + STATUS[d.status][1], STATUS[d.status][0]));
-    li.append(head, el('div', 'sub', `${ROLE_AR[d.role] || d.role} · ${new Date(d.createdAt || 0).toLocaleString('ar-SA-u-ca-gregory-nu-latn')}${d.id === uid ? ' · هذا الجهاز' : ''}`));
+    li.append(head, el('div', 'sub', d.email || ''), el('div', 'sub', `${ROLE_AR[d.role] || d.role} · ${new Date(d.createdAt || 0).toLocaleString('ar-SA-u-ca-gregory-nu-latn')}${d.id === uid ? ' · هذا الجهاز' : ''}`));
     const acts = el('div', 'row');
     const mk = (label, cls, fn) => { const b = el('button', 'btn ' + cls, label); b.type = 'button'; b.onclick = fn; acts.append(b); };
     if (d.status === 'pending') { mk('قبول', 'primary', () => setStatus(d, 'approved')); mk('رفض', 'danger', () => setStatus(d, 'rejected')); }
@@ -552,6 +557,16 @@ function wireAdmin() {
     }
     $('#in-pin').value = '';
     startAdmin();
+  };
+  $('#join-form').onsubmit = async e => {
+    e.preventDefault();
+    const code = $('#in-join').value.trim();
+    if (code.length < 4) { toast(null, 'الرمز 4 خانات على الأقل'); return; }
+    try {
+      await F.setDoc(F.doc(db, 'config', 'join'), { codeHash: await sha(code) });
+      await F.setDoc(F.doc(db, 'config', 'public'), { joinSet: true }, { merge: true });
+      $('#in-join').value = ''; toast(null, 'تم حفظ رمز الدخول');
+    } catch { toast(null, 'تعذر الحفظ'); }
   };
   $('#phone-form').onsubmit = async e => {
     e.preventDefault();
@@ -596,13 +611,18 @@ function wire() {
     b.onclick = () => { picked = b.dataset.role; document.querySelectorAll('.role').forEach(x => x.setAttribute('aria-pressed', String(x === b))); };
   });
   $('#btn-request').onclick = async () => {
-    const name = $('#in-name').value.trim(), err = $('#login-err');
+    const email = $('#in-email').value.trim().toLowerCase(), code = $('#in-code').value.trim(), err = $('#login-err');
     const fail = key => { err.replaceChildren(bi(key)); err.hidden = false; };
     err.hidden = true;
-    if (!name) return fail('needName');
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return fail('needEmail');
+    if (!code) return fail('needCode');
     if (!picked) return fail('needRole');
-    try { await F.setDoc(F.doc(db, 'devices', uid), { name, role: picked, status: 'pending', createdAt: Date.now() }); }
-    catch (e) { console.warn(e); fail('saveFail'); }
+    // القواعد ترفض الطلب إذا لم يطابق الرمز ما حدده المشرف
+    try {
+      await F.setDoc(F.doc(db, 'devices', uid), {
+        email, name: email.split('@')[0].slice(0, 40), role: picked, status: 'pending', codeHash: await sha(code), createdAt: Date.now(),
+      });
+    } catch (e) { console.warn(e); fail('badCode'); }
   };
   for (const lang of ['ar', 'am']) {
     const btn = $('#mic-' + lang);

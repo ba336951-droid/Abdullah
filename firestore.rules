@@ -17,7 +17,9 @@ service cloud.firestore {
         && request.resource.data.role in ['mom', 'maid']
         && request.resource.data.name is string
         && request.resource.data.name.size() > 0
-        && request.resource.data.name.size() <= 40;
+        && request.resource.data.name.size() <= 40
+        && request.resource.data.email is string
+        && request.resource.data.codeHash == get(/databases/$(database)/documents/config/join).data.codeHash;
       allow update, delete: if isAdmin();
     }
 
@@ -26,6 +28,11 @@ service cloud.firestore {
       allow read: if false;
       allow create: if signedIn() && request.resource.data.pinHash is string;
       allow update: if isAdmin() && request.resource.data.pinHash is string;
+    }
+    // رمز دخول الأجهزة: يحدده المشرف ولا يقرؤه أحد
+    match /config/join {
+      allow read: if false;
+      allow write: if isAdmin();
     }
     match /admins/{uid} {
       allow read: if signedIn() && (request.auth.uid == uid || isAdmin());

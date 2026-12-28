@@ -64,7 +64,7 @@ body.maid h2 .bi { flex-direction: row-reverse; justify-content: flex-end; }
 .who { color: var(--muted); font-size: .95rem; }
 
 label, .label { font-weight: 500; }
-input[type=text], input[type=tel], input[type=password], textarea {
+input[type=text], input[type=email], input[type=tel], input[type=password], textarea {
   width: 100%; min-width: 0;
   font: inherit; color: inherit;
   background: #fff;
